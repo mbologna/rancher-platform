@@ -3,14 +3,24 @@
 rancher-platform installs everything on one Linux host that you reach over SSH as root or as a
 user with passwordless sudo. The host needs:
 
-- openSUSE Leap 16.1 (tested on 24 November 2026), or Leap 16.0, SLES 15 SP7, or Ubuntu 22.04 or
-  24.04 (tested on 17 October 2026);
+- openSUSE Leap 16.1, standard (tested on 29 November 2026) or Immutable mode (tested on
+  29 November 2026), or Leap 16.0, SLES 15 SP7, or Ubuntu 22.04 or 24.04 (tested on 17 October
+  2026);
 - 4 vCPUs, 16 GB RAM and 100 GB disk, plus about 1 GB RAM per kind cluster and 2 GB per node
   of a cluster that Rancher provisions;
 - ports 80 and 443 reachable from your browser.
 
 On SLE and Leap 15, whose Python 3.6 is too old for ansible-core, the playbook installs
 `python311` first (on SLES it enables the SLE Python 3 module).
+
+Every setup below defaults to standard Leap 16.1, because openSUSE publishes no Immutable image
+on AWS; a host you have and Lima can run Leap Immutable instead. Leap Immutable has a read-only
+root, so zypper installs packages into a new snapshot through `transactional-update`. The first
+`deploy` installs Docker, git, jq and tar that way and reboots the host once into that snapshot;
+later runs reboot only when they install another package, such as the Longhorn ones. Immutable
+mode also enables `transactional-update.timer`, which applies updates daily and reboots the host
+through `rebootmgr`; RKE2 and Rancher come back after it, but run
+`systemctl disable --now transactional-update.timer` to choose when the host updates.
 
 ## A host you have
 
@@ -57,6 +67,9 @@ disk, on an address the Mac can reach, and writes `ansible/inventory/lima.yml`, 
 cd ansible && ./manage.sh deploy
 ```
 
+`LIMA_IMMUTABLE=true ./local/lima.sh up` starts Leap 16.1 in Immutable mode instead. Its first
+`up` takes about four minutes: Lima cannot create the mount point of its cloud-init disk on the
+read-only root, so the script creates it with `transactional-update` and restarts the VM.
 `LIMA_INSTANCE` changes the VM name (default `rancher-platform`). `./local/lima.sh down` deletes
 the VM and its inventory.
 
@@ -78,8 +91,8 @@ vault option is set.
 `helm`, writes kernel settings and adds `rancher_hostname` to `/etc/hosts`. While `capd_enabled`
 is true (it follows `install_docker`), it creates a Docker network called `kind` for the CAPI
 Docker provider. With `helm_charts_longhorn` it also
-installs `open-iscsi` and the NFS client and starts `iscsid`. Only `reset` removes existing
-workloads.
+installs `open-iscsi` and the NFS client and starts `iscsid`. On Leap Immutable it reboots the
+host after installing packages. Only `reset` removes existing workloads.
 
 `deploy` stops before changing anything if the host already runs RKE2 or K3s installed by other
 means, or if another service holds port 80, 443, 6443, 9345 or 10250. `./manage.sh reset` wipes

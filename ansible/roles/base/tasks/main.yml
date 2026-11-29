@@ -1,4 +1,25 @@
 ---
+- name: Refresh the apt cache (fresh cloud images ship without one)
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_facts.os_family == 'Debian'
+
+- name: Install base packages
+  ansible.builtin.package:
+    name: >-
+      {{ base_packages + (base_docker_package[ansible_facts.os_family] if install_docker | bool else [])
+         + (base_longhorn_packages[ansible_facts.os_family] if base_longhorn | bool else []) }}
+    state: present
+  register: base_packages_result
+
+# On a read-only root (Leap Immutable) zypper installs into a new snapshot, which the host only
+# runs after a reboot. The packages come before the /etc changes below, which the reboot into
+# that snapshot would otherwise drop.
+- name: Reboot into the snapshot with the new packages
+  ansible.builtin.reboot:
+  when: base_transactional and base_packages_result is changed
+
 - name: Collect service facts
   ansible.builtin.service_facts:
 
@@ -32,19 +53,6 @@
         path: /etc/selinux/config
         regexp: ^SELINUX=
         line: SELINUX={{ selinux_mode }}
-
-- name: Refresh the apt cache (fresh cloud images ship without one)
-  ansible.builtin.apt:
-    update_cache: true
-    cache_valid_time: 3600
-  when: ansible_facts.os_family == 'Debian'
-
-- name: Install base packages
-  ansible.builtin.package:
-    name: >-
-      {{ base_packages + (base_docker_package[ansible_facts.os_family] if install_docker | bool else [])
-         + (base_longhorn_packages[ansible_facts.os_family] if base_longhorn | bool else []) }}
-    state: present
 
 - name: Start and enable iscsid for Longhorn
   ansible.builtin.systemd_service:

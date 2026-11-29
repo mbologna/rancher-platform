@@ -5,6 +5,7 @@ minimumLimaVersion: 2.0.0
 # follows whatever release the installed Lima ships; terraform/ pins 16.1 the same way
 # (ami_name_filter). openSUSE keeps only the newest build of each image, so these are its
 # maintenance rebuilds of 16.1, without a digest; `limactl prune` drops the cached copy.
+# LIMA_IMMUTABLE=true makes lima.sh swap in the Immutable images of the same release.
 images:
   - location: https://download.opensuse.org/distribution/leap/16.1/appliances/Leap-16.1-Minimal-VM.aarch64-Cloud.qcow2
     arch: aarch64

@@ -5,11 +5,30 @@ set -euo pipefail
 NAME=${LIMA_INSTANCE:-rancher-platform}
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INVENTORY="${DIR}/../ansible/inventory/lima.yml"
+# LIMA_IMMUTABLE=true starts openSUSE Leap 16.1 in Immutable mode instead of the standard Leap
+# images in lima.yaml. Its Base qcow image ships cloud-init, which Lima needs.
+IMMUTABLE=${LIMA_IMMUTABLE:-false}
+LEAP_IMAGES=https://download.opensuse.org/distribution/leap/16.1/appliances
 
 case "${1:-}" in
     up)
         if ! limactl list --quiet | grep -qx "${NAME}"; then
-            limactl create --tty=false --name "${NAME}" "${DIR}/lima.yaml"
+            create=(limactl create --tty=false --name "${NAME}")
+            if [[ "${IMMUTABLE}" == true ]]; then
+                images=$(printf '{"location": "%s", "arch": "%s"},' \
+                    "${LEAP_IMAGES}/Leap-16.1-Immutable.aarch64-Base-qcow.qcow2" aarch64 \
+                    "${LEAP_IMAGES}/Leap-16.1-Immutable.x86_64-Base-qcow.qcow2" x86_64)
+                create+=(--set ".images = [${images%,}]")
+            fi
+            "${create[@]}" "${DIR}/lima.yaml"
+            # Leap Immutable's root is read-only, so Lima's first boot cannot create the mount point
+            # of its cloud-init disk, /mnt/lima-cidata, and never gets ready. SSH already works by
+            # then: create the directory in a new snapshot, which the next start boots into.
+            if [[ "${IMMUTABLE}" == true ]] && ! limactl start --tty=false --timeout 3m "${NAME}"; then
+                ssh -F "$(limactl list --format '{{.Dir}}' "${NAME}")/ssh.config" "lima-${NAME}" \
+                    sudo transactional-update --non-interactive run mkdir -p -m 700 /mnt/lima-cidata
+                limactl stop "${NAME}"
+            fi
         fi
         [[ "$(limactl list --format '{{.Status}}' "${NAME}")" == Running ]] || limactl start --tty=false "${NAME}"
         ip=$(limactl shell "${NAME}" ip -4 -o addr show lima0 | awk '{split($4, a, "/"); print a[1]}')
