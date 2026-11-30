@@ -35,6 +35,48 @@ so your afternoon goes to the feature you came for.
   builds
 - a pull-through image cache for RKE2 and the downstream clusters
 
+```mermaid
+flowchart LR
+  you["Your machine<br/>./manage.sh deploy"] -->|"Ansible over SSH"| rancher
+
+  subgraph host["One Linux host: your own, EC2 via OpenTofu, or a Lima VM"]
+    subgraph mgmt["RKE2 management cluster"]
+      rancher["Rancher 2.15<br/>cert-manager, Fleet"]
+      ai["Rancher AI<br/>agent, MCP server, UI"]
+      turtles["Rancher Turtles<br/>CAPRKE2, CAPD, CAPA"]
+      helm["Helm presets<br/>Monitoring, Longhorn, ..."]
+    end
+    snap[("etcd snapshots")]
+    cache["Image cache<br/>for every cluster"]
+    kind["kind clusters"]
+    rke2d["RKE2 on Docker"]
+    capd["CAPI clusters<br/>on Docker"]
+  end
+
+  aws["CAPI clusters<br/>on AWS EC2 / EKS"]
+  s3[("S3")]
+  git["Git repos"]
+
+  rancher --- ai
+  rancher --- turtles
+  rancher -.- helm
+  rancher --- snap
+  snap -.->|upload| s3
+  rancher -.->|imports| kind
+  rancher -.->|provisions| rke2d
+  turtles -.->|creates| capd
+  turtles -.->|creates| aws
+  git -.->|"Fleet apps"| rancher
+
+  subgraph legend["Legend"]
+    on["on by default"]
+    off["one setting away"]
+  end
+
+  classDef opt stroke-dasharray: 5 5
+  class helm,cache,kind,rke2d,capd,aws,s3,git,off opt
+```
+
 **Runs where you are:** a host you have (openSUSE Leap 16, SLES 15 SP7, Ubuntu), an EC2
 instance that OpenTofu creates, or a Lima VM on your Mac.
 
