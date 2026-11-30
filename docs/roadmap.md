@@ -9,8 +9,8 @@ going.
 
 - [#138](https://github.com/mbologna/rancher-platform/issues/138) Deploy rancher-platform and
   report what broke. No Kubernetes experience needed.
-- [#141](https://github.com/mbologna/rancher-platform/issues/141) Support openSUSE Tumbleweed as
-  a host.
+- [#155](https://github.com/mbologna/rancher-platform/issues/155) Deploy on SLES 16.1, the one
+  supported host nobody has tested yet.
 
 ## Rancher AI
 
