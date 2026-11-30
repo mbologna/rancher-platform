@@ -147,7 +147,13 @@ class ValidateRepositoryTests(unittest.TestCase):
         self.validate("overlapping pod/service networks")
 
     def test_v136_rejects_old_workload_minor(self):
-        self.replace("clusters/aws-rke2-example/cluster.yaml", "v1.36.6+rke2r1", "v1.33.10+rke2r3")
+        # Renovate bumps the example's patch release; match any v1.36 build.
+        path = self.root / "clusters/aws-rke2-example/cluster.yaml"
+        text, count = re.subn(
+            r"(?m)^(\s+version: )v1\.36\.\d+\+rke2r\d+$", r"\1v1.33.10+rke2r3", path.read_text()
+        )
+        self.assertEqual(count, 1)
+        path.write_text(text)
         self.validate("v136 class requires RKE2 v1.36")
 
     def test_ccm_labels_must_match_workload_minor(self):
