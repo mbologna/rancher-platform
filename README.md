@@ -1,38 +1,53 @@
 # rancher-platform
 
+**Zero to Rancher in seven minutes.** One command deploys Rancher with Cluster API, Rancher AI
+and Fleet on your Linux host, an EC2 instance or a Mac.
+
 [![E2E](https://github.com/mbologna/rancher-platform/actions/workflows/e2e.yml/badge.svg)](https://github.com/mbologna/rancher-platform/actions/workflows/e2e.yml)
 [![Lint](https://github.com/mbologna/rancher-platform/actions/workflows/lint.yml/badge.svg)](https://github.com/mbologna/rancher-platform/actions/workflows/lint.yml)
 [![Version](https://img.shields.io/github/v/tag/mbologna/rancher-platform?label=version)](https://github.com/mbologna/rancher-platform/tags)
 
-You want to try [Rancher](https://www.rancher.com/) with Cluster API, the Rancher AI Assistant
-or Fleet, but first you need a host, an RKE2 that matches the Rancher release, and Rancher
-Turtles, its providers and the AI extension wired together. rancher-platform does that part.
+You want to try [Rancher](https://www.rancher.com/) with Cluster API or the Rancher AI
+Assistant. Before you can, you need a host, an RKE2 that matches the Rancher release, and
+Turtles, its providers and the AI extension wired together. rancher-platform does all of that,
+so your afternoon goes to the feature you came for.
 
-One command deploys a Rancher management cluster on one Linux host in about seven minutes.
-Ansible installs RKE2 (Kubernetes v1.36), cert-manager and Rancher 2.15 on a host you have, on
-an EC2 instance that OpenTofu creates, or on a Lima VM on a Mac. Rancher answers at
-`rancher.<ip>.sslip.io` or a name you choose, with a self-signed or Let's Encrypt certificate,
-and `deploy` writes one kubeconfig with a context per cluster.
+**Out of the box**, `./manage.sh deploy` gives you:
 
-The same playbook can also:
+- **Rancher 2.15 on RKE2** (Kubernetes v1.36) with cert-manager, at `rancher.<ip>.sslip.io` or a
+  name you choose, with a self-signed or Let's Encrypt certificate. No DNS to set up.
+- **Liz, the Rancher AI Assistant:** agent, MCP server and UI extension. Pick an LLM in the UI
+  and ask about your clusters.
+- **Cluster API through Rancher Turtles:** the CAPRKE2 and CAPD providers, plus CAPA once you
+  add AWS keys.
+- **etcd snapshots** every 12 hours, optionally uploaded to S3, and restore.
+- **One kubeconfig** with a context per cluster.
 
-- install Liz, the Rancher AI Assistant, with its agent, MCP server and UI extension (on by
-  default)
-- install Cluster API providers for Rancher Turtles (on by default), with ClusterClasses and
-  example clusters on Docker, AWS and EKS
-- import kind clusters into Rancher, or have Rancher provision RKE2 clusters on Docker
+**One setting away:**
+
+- ClusterClasses and example Cluster API clusters on Docker, AWS and EKS, from
+  [`fleet/`](fleet/README.md)
+- kind clusters imported into Rancher, or RKE2 clusters that Rancher provisions on Docker
   containers
-- deploy apps from Git repositories to every cluster with Fleet
-- install Monitoring, Backups, Kubewarden, Longhorn, Harbor or any other Helm chart on the
-  Rancher cluster
-- take etcd snapshots every 12 hours, upload them to S3 and restore from them (on by default)
-- upgrade RKE2 one minor at a time and Rancher with a snapshot first, or run release
-  candidates, alphas and nightly builds
-- run a pull-through image cache for RKE2 and the downstream clusters
+- apps from Git repositories on every cluster with Fleet
+- Monitoring, Backups, Kubewarden, Longhorn, Harbor or any other Helm chart
+- guarded upgrades with a snapshot first, and Rancher release candidates, alphas or nightly
+  builds
+- a pull-through image cache for RKE2 and the downstream clusters
 
-[Features](#features) links to a page for each. Versions are pinned in
-[`config.yml`](ansible/group_vars/all/config.yml) and [`fleet/platform/`](fleet/platform/), and
-Renovate updates them.
+**Runs where you are:** a host you have (openSUSE Leap 16, SLES 15 SP7, Ubuntu), an EC2
+instance that OpenTofu creates, or a Lima VM on your Mac.
+
+**Keeps working:** plain Ansible, OpenTofu and Fleet, with no wrapper to learn. Every version is
+pinned in [`config.yml`](ansible/group_vars/all/config.yml) and
+[`fleet/platform/`](fleet/platform/) and kept current by Renovate, and CI deploys the whole stack
+on every pull request that changes it and on Rancher's nightly build every Monday.
+
+> **Hack Week 26:** rancher-platform is a
+> [Hack Week project](https://hackweek.opensuse.org/26/projects/rancher-platform-the-full-rancher-stack-cluster-api-and-rancher-ai-included-on-one-host-in-seven-minutes).
+> Join it, or pick an issue from the [roadmap](docs/roadmap.md).
+
+[Features](#features) links to a page for each.
 
 ## Quick start
 
