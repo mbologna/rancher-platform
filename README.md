@@ -4,20 +4,25 @@
 [![Lint](https://github.com/mbologna/rancher-platform/actions/workflows/lint.yml/badge.svg)](https://github.com/mbologna/rancher-platform/actions/workflows/lint.yml)
 [![Version](https://img.shields.io/github/v/tag/mbologna/rancher-platform?label=version)](https://github.com/mbologna/rancher-platform/tags)
 
-rancher-platform deploys a [Rancher](https://www.rancher.com/) management cluster on one Linux
-host in about seven minutes. Ansible installs RKE2 (Kubernetes v1.36), cert-manager and Rancher
-2.15 on a host you have, on an EC2 instance that OpenTofu creates, or on a Lima VM on a Mac.
-Rancher answers at `rancher.<ip>.sslip.io` or a name you choose, with a self-signed or Let's
-Encrypt certificate, and `deploy` writes one kubeconfig with a context per cluster.
+You want to try [Rancher](https://www.rancher.com/) with Cluster API, the Rancher AI Assistant
+or Fleet, but first you need a host, an RKE2 that matches the Rancher release, and Rancher
+Turtles, its providers and the AI extension wired together. rancher-platform does that part.
+
+One command deploys a Rancher management cluster on one Linux host in about seven minutes.
+Ansible installs RKE2 (Kubernetes v1.36), cert-manager and Rancher 2.15 on a host you have, on
+an EC2 instance that OpenTofu creates, or on a Lima VM on a Mac. Rancher answers at
+`rancher.<ip>.sslip.io` or a name you choose, with a self-signed or Let's Encrypt certificate,
+and `deploy` writes one kubeconfig with a context per cluster.
 
 The same playbook can also:
 
+- install Liz, the Rancher AI Assistant, with its agent, MCP server and UI extension (on by
+  default)
+- install Cluster API providers for Rancher Turtles, with ClusterClasses and example clusters
+  on Docker, AWS and EKS
 - import kind clusters into Rancher, or have Rancher provision RKE2 clusters on Docker
   containers
 - deploy apps from Git repositories to every cluster with Fleet
-- install Cluster API providers for Rancher Turtles, with ClusterClasses and example clusters
-  on Docker, AWS and EKS
-- install Liz, the Rancher AI Assistant (on by default)
 - install Monitoring, Backups, Kubewarden, Longhorn, Harbor or any other Helm chart on the
   Rancher cluster
 - take etcd snapshots every 12 hours, upload them to S3 and restore from them (on by default)
@@ -125,5 +130,9 @@ is a breaking change, so `v3.0.0+up2.16.0` would follow. A Rancher patch alone r
 Check out a tag to deploy exactly that combination. See the
 [versioning standard](https://github.com/mbologna/.github/blob/main/VERSIONING.md); every
 release since `v1.0.0+up2.15.2` carries the metadata.
+
+Contributions are welcome, including reports from a first deploy:
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to start and [docs/roadmap.md](docs/roadmap.md)
+lists open work.
 
 Licensed under the [Apache License 2.0](LICENSE).
