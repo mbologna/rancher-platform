@@ -38,6 +38,7 @@ host in the inventory, or for one run with `-e`. `<ip>` below is the host's addr
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `allow_unsupported_os` | `false` | Deploy on an operating system outside the tested list in [hosts.md](hosts.md) instead of stopping before any change. |
 | `install_docker` | `true` | Install Docker on the host. kind clusters, RKE2 node containers, the image cache and CAPD need Docker. |
 | `capd_enabled` | `{{ install_docker }}` | Install the CAPD provider (with `capi_providers_enabled`) and create its Docker network `kind`. Set `true` with `install_docker: false` when the host already runs Docker. |
 | `selinux_mode` | `permissive` | SELinux mode to set; `""` leaves SELinux alone. Leap 16 and SLE 16 enforce SELinux, and RKE2's tarball install does not ship the rke2-selinux policy. |

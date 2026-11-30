@@ -3,15 +3,16 @@
 rancher-platform installs everything on one Linux host that you reach over SSH as root or as a
 user with passwordless sudo. The host needs:
 
-- openSUSE Leap 16.1, standard (tested on 29 November 2026) or Immutable mode (tested on
-  29 November 2026), or Leap 16.0, SLES 15 SP7, or Ubuntu 22.04 or 24.04 (tested on 17 October
-  2026);
+- openSUSE Leap 16.1, standard or Immutable mode (both tested on 29 November 2026), SLES 16.1
+  (not yet tested), or Ubuntu 26.04 (CI deploys on it for every change): the latest release of
+  each;
 - 4 vCPUs, 16 GB RAM and 100 GB disk, plus about 1 GB RAM per kind cluster and 2 GB per node
   of a cluster that Rancher provisions;
 - ports 80 and 443 reachable from your browser.
 
-On SLE and Leap 15, whose Python 3.6 is too old for ansible-core, the playbook installs
-`python311` first (on SLES it enables the SLE Python 3 module).
+`deploy` keeps the operating system you have and installs everything on top of it. It reads
+`/etc/os-release` first and stops before changing anything on any other system, including Leap
+Micro and MicroOS; set `allow_unsupported_os: true` to deploy anyway.
 
 Every setup below defaults to standard Leap 16.1, because openSUSE publishes no Immutable image
 on AWS; a host you have and Lima can run Leap Immutable instead. Leap Immutable has a read-only

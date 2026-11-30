@@ -74,7 +74,10 @@
 
     - name: Run the RKE2 install script
       ansible.builtin.command: /usr/local/share/rke2-install.sh
+      # The script picks its RPM method on SLES 16, which installs to /usr/bin, where the check
+      # above would take the next deploy's RKE2 for one installed by other means.
       environment:
+        INSTALL_RKE2_METHOD: tar
         INSTALL_RKE2_VERSION: "{{ rke2_version }}"
         INSTALL_RKE2_TAR_PREFIX: "{{ rke2_install_prefix }}"
       changed_when: true
