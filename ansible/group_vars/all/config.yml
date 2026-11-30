@@ -102,8 +102,9 @@ reset: false
 # Install CAPI providers (CAPRKE2, CAPD, and CAPA when AWS keys are set in secrets.yml) with the
 # rancher-turtles-providers chart. Versions and settings come from fleet/platform/ in this
 # checkout, so a tag deploys the providers it was tested with; set capi_providers_values_url to
-# fetch another values file instead.
-capi_providers_enabled: false
+# fetch another values file instead. false stops deploy managing the providers and leaves an
+# installed release in place.
+capi_providers_enabled: true
 capi_providers_values_file: "{{ playbook_dir }}/../fleet/platform/providers-values.yaml"
 capi_providers_values_url: ""
 # Region written to CAPA's credentials profile.

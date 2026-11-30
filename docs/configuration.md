@@ -74,7 +74,7 @@ host in the inventory, or for one run with `-e`. `<ip>` below is the host's addr
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `capi_providers_enabled` | `false` | Install CAPRKE2, CAPD and, when the AWS keys are set, CAPA with the `rancher-turtles-providers` chart. |
+| `capi_providers_enabled` | `true` | Install CAPRKE2, CAPD and, when the AWS keys are set, CAPA with the `rancher-turtles-providers` chart. `false` stops `deploy` managing them and leaves an installed release in place. |
 | `capi_providers_values_file` | `{{ playbook_dir }}/../fleet/platform/providers-values.yaml` | Provider values copied from the checkout. |
 | `capi_providers_values_url` | `""` | URL of another values file to download instead. |
 | `capa_aws_region` | `eu-west-1` | Region written to CAPA's credentials profile. |
