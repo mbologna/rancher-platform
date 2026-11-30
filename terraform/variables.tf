@@ -108,10 +108,17 @@ variable "rancher_hostname" {
   default     = ""
 }
 
-variable "ami_name_filter" {
-  description = "AMI name pattern for the management node (openSUSE Leap 16.1 by default)"
+variable "leap_version" {
+  description = "openSUSE Leap release of the management node, unless ami_name_filter picks another image"
   type        = string
-  default     = "openSUSE-Leap-16-1-v*-hvm-ssd-x86_64*"
+  # renovate: datasource=custom.opensuse-leap depName=opensuse-leap
+  default = "16.1"
+}
+
+variable "ami_name_filter" {
+  description = "AMI name pattern for the management node (default: openSUSE Leap leap_version)"
+  type        = string
+  default     = null
 }
 
 variable "ami_owner" {

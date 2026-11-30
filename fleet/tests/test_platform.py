@@ -156,6 +156,7 @@ class PlatformTests(unittest.TestCase):
             for rule in rules
             if "rancher" in rule.get("matchDepNames", [])
             and rule.get("matchUpdateTypes") == ["minor", "major"]
+            and "automerge" in rule
         ]
         self.assertEqual(len(manual), 1)
         self.assertFalse(manual[0]["automerge"])
@@ -196,6 +197,8 @@ class PlatformTests(unittest.TestCase):
         config = json.loads((ROOT.parent / "renovate.json").read_text())
         matches = []
         for manager in config["customManagers"]:
+            # Each manager reads only the files its managerFilePatterns name, as Renovate does.
+            scopes = [re.compile(pattern.strip("/")) for pattern in manager["managerFilePatterns"]]
             for pattern in manager["matchStrings"]:
                 expression = re.sub(r"\(\?<(\w+)>", r"(?P<\1>", pattern)
                 for path in (
@@ -206,8 +209,12 @@ class PlatformTests(unittest.TestCase):
                     ROOT / "clusterclasses/aws-rke2/aws-ccm-v136.yaml",
                     ROOT.parent / ".github/workflows/fleet-validate.yaml",
                 ):
+                    relative = path.relative_to(ROOT.parent).as_posix()
+                    if not any(scope.search(relative) for scope in scopes):
+                        continue
                     matches.extend(
-                        match.groupdict() for match in re.finditer(expression, path.read_text())
+                        {"depName": manager.get("depNameTemplate")} | match.groupdict()
+                        for match in re.finditer(expression, path.read_text())
                     )
         dependencies = {match["depName"] for match in matches}
         self.assertTrue(

@@ -5,7 +5,9 @@ Run `./manage.sh` from `ansible/`.
 ## Upgrades
 
 Renovate proposes version bumps. Patch releases of RKE2, cert-manager and Rancher merge once the
-E2E workflow has deployed them; minor and major ones wait for review. Pull and run
+E2E workflow has deployed them; minor and major ones wait for review. A new release of a supported
+operating system (openSUSE Leap, SLES, Ubuntu LTS) arrives as one breaking pull request that moves
+`supported_os` and the default Lima and EC2 images, and waits for review too. Pull and run
 `./manage.sh deploy`.
 
 `deploy` refuses to skip or roll back a Kubernetes minor: go from 1.34 to 1.36 via

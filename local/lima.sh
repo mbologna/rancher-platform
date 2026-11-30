@@ -5,10 +5,12 @@ set -euo pipefail
 NAME=${LIMA_INSTANCE:-rancher-platform}
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INVENTORY="${DIR}/../ansible/inventory/lima.yml"
-# LIMA_IMMUTABLE=true starts openSUSE Leap 16.1 in Immutable mode instead of the standard Leap
-# images in lima.yaml. Its Base qcow image ships cloud-init, which Lima needs.
+# LIMA_IMMUTABLE=true starts openSUSE Leap LEAP_VERSION in Immutable mode instead of the standard
+# Leap images in lima.yaml. Its Base qcow image ships cloud-init, which Lima needs.
 IMMUTABLE=${LIMA_IMMUTABLE:-false}
-LEAP_IMAGES=https://download.opensuse.org/distribution/leap/16.1/appliances
+# renovate: datasource=custom.opensuse-leap depName=opensuse-leap
+LEAP_VERSION=16.1
+LEAP_IMAGES=https://download.opensuse.org/distribution/leap/${LEAP_VERSION}/appliances
 
 case "${1:-}" in
     up)
@@ -16,8 +18,8 @@ case "${1:-}" in
             create=(limactl create --tty=false --name "${NAME}")
             if [[ "${IMMUTABLE}" == true ]]; then
                 images=$(printf '{"location": "%s", "arch": "%s"},' \
-                    "${LEAP_IMAGES}/Leap-16.1-Immutable.aarch64-Base-qcow.qcow2" aarch64 \
-                    "${LEAP_IMAGES}/Leap-16.1-Immutable.x86_64-Base-qcow.qcow2" x86_64)
+                    "${LEAP_IMAGES}/Leap-${LEAP_VERSION}-Immutable.aarch64-Base-qcow.qcow2" aarch64 \
+                    "${LEAP_IMAGES}/Leap-${LEAP_VERSION}-Immutable.x86_64-Base-qcow.qcow2" x86_64)
                 create+=(--set ".images = [${images%,}]")
             fi
             "${create[@]}" "${DIR}/lima.yaml"

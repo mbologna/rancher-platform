@@ -15,6 +15,12 @@ SemVer with the pinned Rancher as build metadata: `vX.Y.Z+up<rancher_version>`, 
   `rancher_version` in `ansible/group_vars/all/config.yml`.
 - A change of `rancher_version` releases on its own. A Rancher minor is a breaking change:
   commit it as `feat(deps)!:` (Renovate does), so it bumps the major.
+- Renovate updates every version pin and the release numbers the docs repeat ("Rancher 2.15",
+  "Kubernetes v1.36", "Leap 16.1"): give a new pin a `# renovate:` marker or a custom manager in
+  `renovate.json`, keep version numbers out of comments, and check with
+  `npx renovate --platform=local --dry-run=lookup`.
+  Supported operating systems are the latest release of each (`supported_os` in
+  `ansible/main.yml`); Renovate moves them, the Lima images and `leap_version` as `feat(deps)!:`.
 - `rancher_version` is the one Rancher pin. `fleet/scripts/sync-providers.py` derives the
   `# rancher-version:`, Turtles and provider pins in `fleet/platform/` from it; run it after
   changing `rancher_version` (Provider sync does on pull requests).

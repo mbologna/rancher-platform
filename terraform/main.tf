@@ -52,7 +52,7 @@ module "ec2" {
   root_volume_size_gb = var.root_volume_size_gb
   public_key_path     = local.public_key_path
   key_name            = var.key_name
-  ami_name_filter     = var.ami_name_filter
+  ami_name_filter     = coalesce(var.ami_name_filter, "openSUSE-Leap-${replace(var.leap_version, ".", "-")}-v*-hvm-ssd-x86_64*")
   ami_owner           = var.ami_owner
 }
 
