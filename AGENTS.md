@@ -18,7 +18,9 @@ SemVer with the pinned Rancher as build metadata: `vX.Y.Z+up<rancher_version>`, 
 - Renovate updates every version pin and the release numbers the docs repeat ("Rancher 2.15",
   "Kubernetes v1.36", "Leap 16.1"): give a new pin a `# renovate:` marker or a custom manager in
   `renovate.json`, keep version numbers out of comments, and check with
-  `npx renovate --platform=local --dry-run=lookup`.
+  `npx renovate --platform=local --dry-run=lookup`. `fleet/tests/test_platform.py` also checks
+  `renovate.json` (validate runs it): after changing it, run
+  `cd fleet && uv run --locked --only-group fleet python -m unittest discover -s tests`.
   Supported operating systems are the latest release of each (`supported_os` in
   `ansible/main.yml`); Renovate moves them, the Lima images and `leap_version` as `feat(deps)!:`.
 - `rancher_version` is the one Rancher pin. `fleet/scripts/sync-providers.py` derives the
