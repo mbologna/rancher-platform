@@ -92,6 +92,9 @@ registry_cache_mirrors: >-
                 | map('regex_replace', '^', 'http://' ~ registry_cache_address ~ ':')))
      if registry_cache_enabled | bool else {} }}
 
+# Deploy on an operating system outside the tested list in docs/hosts.md instead of stopping.
+allow_unsupported_os: false
+
 # Leap 16 / SLE 16 enforce SELinux by default; RKE2's tarball install does not ship the
 # rke2-selinux policy. Set to "" to leave the host's SELinux mode untouched.
 selinux_mode: permissive

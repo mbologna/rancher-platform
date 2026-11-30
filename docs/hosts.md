@@ -3,14 +3,25 @@
 rancher-platform installs everything on one Linux host that you reach over SSH as root or as a
 user with passwordless sudo. The host needs:
 
-- openSUSE Leap 16.1 (tested on 24 November 2026), or Leap 16.0, SLES 15 SP7, or Ubuntu 22.04 or
-  24.04 (tested on 17 October 2026);
+- openSUSE Leap 16.1, standard or Immutable mode (both tested on 29 November 2026), SLES 16.1
+  (not yet tested), or Ubuntu 26.04 (CI deploys on it for every change): the latest release of
+  each;
 - 4 vCPUs, 16 GB RAM and 100 GB disk, plus about 1 GB RAM per kind cluster and 2 GB per node
   of a cluster that Rancher provisions;
 - ports 80 and 443 reachable from your browser.
 
-On SLE and Leap 15, whose Python 3.6 is too old for ansible-core, the playbook installs
-`python311` first (on SLES it enables the SLE Python 3 module).
+`deploy` keeps the operating system you have and installs everything on top of it. It reads
+`/etc/os-release` first and stops before changing anything on any other system, including Leap
+Micro and MicroOS; set `allow_unsupported_os: true` to deploy anyway.
+
+Every setup below defaults to standard Leap 16.1, because openSUSE publishes no Immutable image
+on AWS; a host you have and Lima can run Leap Immutable instead. Leap Immutable has a read-only
+root, so zypper installs packages into a new snapshot through `transactional-update`. The first
+`deploy` installs Docker, git, jq and tar that way and reboots the host once into that snapshot;
+later runs reboot only when they install another package, such as the Longhorn ones. Immutable
+mode also enables `transactional-update.timer`, which applies updates daily and reboots the host
+through `rebootmgr`; RKE2 and Rancher come back after it, but run
+`systemctl disable --now transactional-update.timer` to choose when the host updates.
 
 ## A host you have
 
@@ -39,9 +50,9 @@ Ports 80 and 443 are open to everyone. SSH (22) is open only to `allowed_ssh_cid
 Kubernetes API (6443) only to `allowed_admin_cidrs`; both reject `0.0.0.0/0`.
 `allowed_cluster_cidrs` lists the networks of downstream CAPI cluster nodes, typically their VPC
 CIDRs, which get 6443, 9345, 30000-32767 and 8472/udp. `existing_vpc_id` reuses a VPC instead of
-creating one, and `ami_name_filter` and `ami_owner` pick another image. To keep the state in S3,
-copy `terraform/backend.tf.example` to `terraform/backend.tf`, set the bucket and run
-`tofu init -migrate-state`. The state holds the instance's details in plain text; to encrypt it
+creating one, `leap_version` picks the Leap release, and `ami_name_filter` and `ami_owner` pick
+another image. To keep the state in S3, copy `terraform/backend.tf.example` to
+`terraform/backend.tf`, set the bucket and run `tofu init -migrate-state`. The state holds the instance's details in plain text; to encrypt it
 and the plans with OpenTofu, copy `terraform/encryption.tofu.example` to
 `terraform/encryption.tofu` and set `TF_VAR_state_passphrase` before each `tofu` command. The
 next apply encrypts the existing state; the file explains how to finish the migration.
@@ -57,6 +68,9 @@ disk, on an address the Mac can reach, and writes `ansible/inventory/lima.yml`, 
 cd ansible && ./manage.sh deploy
 ```
 
+`LIMA_IMMUTABLE=true ./local/lima.sh up` starts Leap 16.1 in Immutable mode instead. Its first
+`up` takes about four minutes: Lima cannot create the mount point of its cloud-init disk on the
+read-only root, so the script creates it with `transactional-update` and restarts the VM.
 `LIMA_INSTANCE` changes the VM name (default `rancher-platform`). `./local/lima.sh down` deletes
 the VM and its inventory.
 
@@ -78,8 +92,8 @@ vault option is set.
 `helm`, writes kernel settings and adds `rancher_hostname` to `/etc/hosts`. While `capd_enabled`
 is true (it follows `install_docker`), it creates a Docker network called `kind` for the CAPI
 Docker provider. With `helm_charts_longhorn` it also
-installs `open-iscsi` and the NFS client and starts `iscsid`. Only `reset` removes existing
-workloads.
+installs `open-iscsi` and the NFS client and starts `iscsid`. On Leap Immutable it reboots the
+host after installing packages. Only `reset` removes existing workloads.
 
 `deploy` stops before changing anything if the host already runs RKE2 or K3s installed by other
 means, or if another service holds port 80, 443, 6443, 9345 or 10250. `./manage.sh reset` wipes

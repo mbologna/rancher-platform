@@ -1,9 +1,20 @@
 ---
-- name: Bootstrap Python on target hosts
+- name: Check target hosts
   hosts: servers
   gather_facts: false
   become: true
   tags: [always]
+  vars:
+    # The latest release of each system in docs/hosts.md, as "<ID> <VERSION_ID>" from
+    # /etc/os-release. Leap Immutable reports opensuse-leap like standard Leap; Leap Micro and
+    # MicroOS have IDs of their own. CI deploys on its Ubuntu runner.
+    supported_os:
+      # renovate: datasource=custom.opensuse-leap depName=opensuse-leap
+      - opensuse-leap 16.1
+      # renovate: datasource=endoflife-date depName=sles
+      - sles 16.1
+      # renovate: datasource=endoflife-date depName=ubuntu versioning=ubuntu
+      - ubuntu 26.04
   tasks:
     # The oldest ansible-core every pinned collection supports (requirements.yml): community.docker
     # 5 declares requires_ansible >=2.17.0. Raise it when a collection update raises theirs.
@@ -16,39 +27,26 @@
         quiet: true
       run_once: true
 
-    # ansible-core needs Python >= 3.8 on the target. SLE/Leap 15 ship 3.6, so install 3.11 there.
-    - name: Check for a usable python3
-      ansible.builtin.raw: python3 -c 'import sys; sys.exit(sys.version_info < (3, 8))'
-      register: python3_ok
+    # Raw, so it needs only a shell on the host and runs before anything else.
+    - name: Read the operating system
+      ansible.builtin.raw: . /etc/os-release && echo "${ID} ${VERSION_ID}"
+      register: host_os
       changed_when: false
-      failed_when: false
 
-    - name: Check for python3.11
-      ansible.builtin.raw: test -x /usr/bin/python3.11
-      register: python311_ok
-      changed_when: false
-      failed_when: false
-      when: python3_ok.rc != 0
-
-    - name: Install Python 3.11 on SLE/Leap 15
-      when: python3_ok.rc != 0 and python311_ok.rc != 0
-      block:
-        - name: Enable the SLE Python 3 module (SLES only; no-op elsewhere)
-          ansible.builtin.raw: >-
-            . /etc/os-release;
-            if [ "$ID" = sles ]; then suseconnect -p "sle-module-python3/${VERSION_ID}/$(uname -m)"; fi
-          changed_when: true
-
-        - name: Install python311
-          ansible.builtin.raw: zypper --non-interactive install python311
-          changed_when: true
+    - name: Require a supported operating system
+      ansible.builtin.assert:
+        that: host_os.stdout | trim in supported_os
+        fail_msg: >-
+          {{ host_os.stdout | trim }} is not supported: rancher-platform is tested on
+          {{ supported_os | join(', ') }} (see docs/hosts.md). Set allow_unsupported_os: true to
+          deploy anyway.
+        quiet: true
+      when: not allow_unsupported_os | bool
 
     # Kept out of ansible_python_interpreter: a set_fact there would outrank the per-role venv below.
     - name: Record the system Python for the deploy play
       ansible.builtin.set_fact:
-        base_python: >-
-          {{ ansible_python_interpreter if ansible_python_interpreter is defined
-             else '/usr/bin/python3' if python3_ok.rc == 0 else '/usr/bin/python3.11' }}
+        base_python: "{{ ansible_python_interpreter | default('/usr/bin/python3') }}"
 
     - name: Gather facts
       ansible.builtin.setup:

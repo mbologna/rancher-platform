@@ -1,5 +1,10 @@
 ---
-base_packages: [curl, git, jq, "{{ 'python3-venv' if ansible_facts.os_family == 'Debian' else 'python3' }}"]
+base_packages: [curl, git, jq, tar, "{{ 'python3-venv' if ansible_facts.os_family == 'Debian' else 'python3' }}"]
+
+# A read-only root, as on Leap Immutable, where packages install through transactional-update.
+base_transactional: >-
+  {{ ansible_facts.mounts | selectattr('mount', 'eq', '/') | map(attribute='options')
+     | select('search', '(^|,)ro(,|$)') | list | length > 0 }}
 
 # Longhorn attaches volumes over iSCSI and serves RWX volumes over NFS.
 base_longhorn_packages:

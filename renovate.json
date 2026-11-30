@@ -67,6 +67,146 @@
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nKUBERNETES_VERSION = \"(?<currentValue>[^\"]+)\""
       ],
       "description": "fleet/: the Kubernetes release the schema validation targets"
+    },
+    {
+      "customType": "regex",
+      "description": "Operating systems: the supported_os list of the playbook, the Leap release of the Lima VM and the EC2 AMI, each annotated with '# renovate:'",
+      "managerFilePatterns": [
+        "/^ansible/main\\.yml$/",
+        "/^local/lima\\.sh$/",
+        "/^terraform/variables\\.tf$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\n\\s*(?:- \\S+ |[A-Za-z_]+\\s*=\\s*\"?)(?<currentValue>[0-9.]+)"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "Operating systems: the Leap image URLs of the Lima VM, where the release appears twice (directory and file name)",
+      "managerFilePatterns": [
+        "/^local/lima\\.yaml$/"
+      ],
+      "matchStrings": [
+        "distribution/leap/(?<currentValue>\\d+\\.\\d+)/appliances/Leap-\\d+\\.\\d+-"
+      ],
+      "depNameTemplate": "opensuse-leap",
+      "datasourceTemplate": "custom.opensuse-leap",
+      "autoReplaceStringTemplate": "distribution/leap/{{{newValue}}}/appliances/Leap-{{{newValue}}}-"
+    },
+    {
+      "customType": "regex",
+      "description": "Operating systems: the runner label actionlint is told about, which moves with runs-on",
+      "managerFilePatterns": [
+        "/^\\.github/actionlint\\.yaml$/"
+      ],
+      "matchStrings": [
+        "- (?<depName>ubuntu)-(?<currentValue>\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "github-runners"
+    },
+    {
+      "customType": "regex",
+      "description": "The busybox image of the platform check's DNS smoke test, inside a workflow heredoc",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/fleet-platform\\.yaml$/"
+      ],
+      "matchStrings": [
+        "image: (?<depName>mirror\\.gcr\\.io/library/busybox):(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "docker",
+      "packageNameTemplate": "busybox"
+    },
+    {
+      "customType": "regex",
+      "description": "Docs: openSUSE Leap releases named in prose, moved with the openSUSE Leap group",
+      "managerFilePatterns": [
+        "/^README\\.md$/",
+        "/^docs/[^/]+\\.md$/"
+      ],
+      "matchStrings": [
+        "\\bLeap (?<currentValue>\\d+\\.\\d+)(?:[^.\\d]|\\.\\s)"
+      ],
+      "depNameTemplate": "opensuse-leap",
+      "datasourceTemplate": "custom.opensuse-leap"
+    },
+    {
+      "customType": "regex",
+      "description": "Docs: SLES releases named in prose, moved with the SLES group",
+      "managerFilePatterns": [
+        "/^README\\.md$/",
+        "/^docs/[^/]+\\.md$/"
+      ],
+      "matchStrings": [
+        "\\bSLES (?<currentValue>\\d+\\.\\d+)(?:[^.\\d]|\\.\\s)"
+      ],
+      "depNameTemplate": "sles",
+      "datasourceTemplate": "endoflife-date"
+    },
+    {
+      "customType": "regex",
+      "description": "Docs: Ubuntu releases named in prose, moved with the Ubuntu LTS group",
+      "managerFilePatterns": [
+        "/^README\\.md$/",
+        "/^docs/[^/]+\\.md$/"
+      ],
+      "matchStrings": [
+        "\\bUbuntu (?<currentValue>\\d+\\.\\d+)(?:[^.\\d]|\\.\\s)"
+      ],
+      "depNameTemplate": "ubuntu",
+      "datasourceTemplate": "endoflife-date",
+      "versioningTemplate": "ubuntu"
+    },
+    {
+      "customType": "regex",
+      "description": "Docs: the Rancher minor named in prose (Rancher 2.15), moved with rancher_version's minor updates. npm versioning reads 2.15 as the range 2.15.x, so each Rancher release keeps its own date under the age gates and the range moves to the next minor. A full version (Rancher 2.15.3, the versioning example) is left alone.",
+      "managerFilePatterns": [
+        "/^README\\.md$/",
+        "/^docs/[^/]+\\.md$/"
+      ],
+      "matchStrings": [
+        "\\bRancher (?<currentValue>\\d+\\.\\d+)(?:[^.\\d]|\\.\\s)"
+      ],
+      "depNameTemplate": "rancher",
+      "datasourceTemplate": "helm",
+      "registryUrlTemplate": "https://releases.rancher.com/server-charts/stable",
+      "versioningTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "Docs: the Kubernetes minor named in prose (Kubernetes v1.36), the RKE2 minor rke2_version pins, moved with its minor updates. npm versioning reads 1.36 as the range 1.36.x (versioning set in packageRules).",
+      "managerFilePatterns": [
+        "/^README\\.md$/",
+        "/^docs/[^/]+\\.md$/"
+      ],
+      "matchStrings": [
+        "\\bKubernetes v(?<currentValue>\\d+\\.\\d+)(?:[^.\\d]|\\.\\s)"
+      ],
+      "depNameTemplate": "kubernetes-minor",
+      "packageNameTemplate": "rancher/rke2",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "fleet/README.md: the workload RKE2 pin of the version table, moved with the RKE2 and kind group",
+      "managerFilePatterns": [
+        "/^fleet/README\\.md$/"
+      ],
+      "matchStrings": [
+        "Workload RKE2 (?<currentValue>v\\S+)"
+      ],
+      "depNameTemplate": "rancher/rke2",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "fleet/README.md: the kind node image of the version table, moved with the RKE2 and kind group",
+      "managerFilePatterns": [
+        "/^fleet/README\\.md$/"
+      ],
+      "matchStrings": [
+        "(?<depName>kindest/node):(?<currentValue>v[^\\s|]+)"
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
@@ -93,9 +233,10 @@
       "matchDepNames": [
         "rancher/rke2",
         "kindest/node",
-        "kubernetes/kubernetes"
+        "kubernetes/kubernetes",
+        "kubernetes-minor"
       ],
-      "allowedVersions": "/^v1\\.(2[0-9]|3[0-6])\\./"
+      "allowedVersions": "/^v1\\.(2[0-9]|3[0-6])(\\.|$)/"
     },
     {
       "description": "Rancher's own charts follow its minor (110.x is Rancher 2.15); raise this with the Rancher pin",
@@ -110,7 +251,8 @@
       "matchDepNames": [
         "rancher/rke2",
         "rancher",
-        "cert-manager/cert-manager"
+        "cert-manager/cert-manager",
+        "kubernetes-minor"
       ],
       "matchUpdateTypes": [
         "minor",
@@ -200,11 +342,99 @@
       "matchFileNames": [
         "fleet/**"
       ]
+    },
+    {
+      "description": "Operating systems (docs/hosts.md): rancher-platform supports only the latest release of each, so an update moves the default OS and drops the previous release from supported_os, a breaking change (feat(deps)!: makes auto-release cut a major). A person merges it after deploying on the new release: CI deploys only on the Ubuntu runner. openSUSE's catalogue has no release dates, so the age gates do not wait for one.",
+      "matchDepNames": [
+        "opensuse-leap",
+        "sles",
+        "ubuntu"
+      ],
+      "automerge": false,
+      "labels": [
+        "dependencies",
+        "manual-review"
+      ],
+      "commitMessagePrefix": "feat(deps)!:",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "openSUSE Leap in one PR: supported_os, the Lima images and the EC2 AMI move together",
+      "matchDepNames": [
+        "opensuse-leap"
+      ],
+      "groupName": "openSUSE Leap"
+    },
+    {
+      "description": "Ubuntu LTS in one PR: supported_os, the runs-on runners where CI deploys, and actionlint's runner label",
+      "matchDepNames": [
+        "ubuntu"
+      ],
+      "groupName": "Ubuntu LTS"
+    },
+    {
+      "description": "endoflife.date reports a release's latest point release (Ubuntu 26.04.1); supported_os names the release (26.04), so compare releases only",
+      "matchDatasources": [
+        "endoflife-date"
+      ],
+      "extractVersion": "^(?<version>\\d+\\.\\d+)"
+    },
+    {
+      "description": "SLES in one PR: supported_os and the docs",
+      "matchDepNames": [
+        "sles"
+      ],
+      "groupName": "SLES"
+    },
+    {
+      "description": "A Rancher minor or major in one PR: rancher_version and the minor the docs name",
+      "matchDepNames": [
+        "rancher"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "groupName": "Rancher"
+    },
+    {
+      "description": "A Kubernetes minor of the Rancher cluster in one PR: rke2_version and the minor the docs name. Workload clusters in fleet/ keep their own rules.",
+      "matchDepNames": [
+        "rancher/rke2",
+        "kubernetes-minor"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "matchFileNames": [
+        "ansible/**",
+        "README.md",
+        "docs/**"
+      ],
+      "groupName": "Kubernetes minor"
+    },
+    {
+      "description": "The Kubernetes minor the docs name (1.36 of v1.36) is read as the npm range 1.36.x, so each RKE2 release keeps its own date under the age gates, and moves one minor at a time like rke2_version, which puts both in the same branch. Renovate's built-in RKE2 workaround gives every rancher/rke2 package its +rke2rN versioning, which rejects a bare minor, so this rule sets it back.",
+      "matchDepNames": [
+        "kubernetes-minor"
+      ],
+      "versioning": "npm",
+      "separateMultipleMinor": true
     }
   ],
   "ignorePaths": [
     "fleet/clusterclasses/aws-rke2/clusterclass.yaml",
     "fleet/clusterclasses/aws-rke2/aws-ccm.yaml",
     "fleet/clusterclasses/docker-rke2/clusterclass.yaml"
-  ]
+  ],
+  "customDatasources": {
+    "opensuse-leap": {
+      "description": "openSUSE Leap releases from get.opensuse.org's own catalogue, which lists each release as soon as it ships; endoflife.date lagged weeks behind (no 16.1 on 2026-11-30). Only Stable ones: Alpha, Beta and RC are not releases, and the EOL Leap 42.x numbering sorts above 16.x. It has no release dates, hence timestamp-optional in the operating system rule.",
+      "defaultRegistryUrlTemplate": "https://get.opensuse.org/api/v0/distributions.json",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": [Leap[state = 'Stable'].{\"version\": version}]}"
+      ]
+    }
+  }
 }
