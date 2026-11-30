@@ -1,11 +1,13 @@
 # Cluster API
 
-Rancher 2.15 installs Turtles with core CAPI. With `capi_providers_enabled: true`, `deploy` adds
-the `rancher-turtles-providers` release: CAPRKE2, CAPD (`capd_enabled`, which follows
-`install_docker`) and, once `capa_aws_access_key_id` and `capa_aws_secret_access_key` are set in
-`secrets.yml`, CAPA with its `capa-credentials` and `cluster-identity` Secrets. Provider versions
-and settings come from [`fleet/platform/`](../fleet/platform/) in the checkout, so a tag deploys the
-providers it was tested with; `capi_providers_values_url` fetches another values file instead.
+Rancher 2.15 installs Turtles with core CAPI, and `deploy` adds the `rancher-turtles-providers`
+release: CAPRKE2, CAPD (`capd_enabled`, which follows `install_docker`) and, once
+`capa_aws_access_key_id` and `capa_aws_secret_access_key` are set in `secrets.yml`, CAPA with its
+`capa-credentials` and `cluster-identity` Secrets. Provider versions and settings come from
+[`fleet/platform/`](../fleet/platform/) in the checkout, so a tag deploys the providers it was
+tested with; `capi_providers_values_url` fetches another values file instead.
+`capi_providers_enabled: false` stops `deploy` managing the providers and leaves an existing
+release in place.
 
 [`fleet/`](../fleet/README.md) holds ClusterClasses, a shared AWS identity and three example
 clusters as Fleet bundles: `docker-rke2-example` (Docker containers on the host, for development,

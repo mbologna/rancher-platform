@@ -52,12 +52,13 @@ imported into Rancher. The EKS example has not been live-tested.
 
 ## Quick start
 
-1. **Deploy the management cluster** with this repository's Ansible and the providers enabled. Add
-   `capa_aws_access_key_id` and `capa_aws_secret_access_key` to its `secrets.yml` to get the
-   AWS provider; without them only the Docker and RKE2 providers are installed.
+1. **Deploy the management cluster** with this repository's Ansible, which installs the
+   providers by default. Add `capa_aws_access_key_id` and `capa_aws_secret_access_key` to its
+   `secrets.yml` to get the AWS provider; without them only the Docker and RKE2 providers are
+   installed.
 
    ```bash
-   ./manage.sh deploy -e capi_providers_enabled=true
+   ./manage.sh deploy
    ```
 
 2. **Fork this repository and configure the examples** under `fleet/`. Replace every `REPLACE_WITH_*` value
