@@ -170,6 +170,26 @@ fleet_apps_examples:
     repo: https://github.com/rancher/fleet-examples
     paths: [multi-cluster/helm]
 
+# Staged rollout: podinfo on clusters labelled env: dev follows the master branch, while those labelled
+# env: test stay on a release tag. Renovate proposes each new release as a bump of the tag below; merging
+# it promotes the release to the test clusters. Set
+# fleet_apps: "{{ fleet_apps_examples + fleet_apps_staged_rollout }}" with downstream clusters labelled
+# env: dev and env: test.
+# renovate: datasource=github-releases depName=stefanprodan/podinfo
+fleet_apps_podinfo_release: "6.17.0"
+fleet_apps_staged_rollout:
+  - name: podinfo-dev
+    repo: https://github.com/stefanprodan/podinfo
+    paths: [charts/podinfo]
+    workspaces: [fleet-default]
+    targets: [{clusterSelector: {matchLabels: {env: dev}}}]
+  - name: podinfo-test
+    repo: https://github.com/stefanprodan/podinfo
+    revision: "{{ fleet_apps_podinfo_release }}"
+    paths: [charts/podinfo]
+    workspaces: [fleet-default]
+    targets: [{clusterSelector: {matchLabels: {env: test}}}]
+
 # Wildcard DNS for app Ingresses: the sslip.io domain of rancher_hostname, else of the host's IP.
 fleet_apps_ingress_domain: >-
   {{ rancher_hostname | regex_replace('^rancher\\.', '') if rancher_hostname is search('\\.sslip\\.io$')
