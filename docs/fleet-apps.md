@@ -28,6 +28,7 @@ Your own apps take the form `{name, repo, paths}`, with these optional keys:
 | Key | Default | Meaning |
 |---|---|---|
 | `branch` | `master` (Fleet's default) | Branch to read. |
+| `revision` | | A tag or commit to deploy instead of the head of `branch`. |
 | `workspaces` | `[fleet-local, fleet-default]` | Fleet workspaces that get a GitRepo. |
 | `targets` | `[{clusterSelector: {}}]` | Fleet GitRepo targets; the default is every cluster in the workspace. |
 | `keep_resources` | `false` | Leave the deployed resources in place when the app is removed. |
@@ -44,6 +45,35 @@ fleet_apps:
     workspaces: [fleet-default]
     targets: [{clusterSelector: {matchLabels: {env: dev}}}]
 ```
+
+## Staged rollout
+
+`fleet_apps_staged_rollout` deploys podinfo in two stages: clusters labelled `env: dev` get every
+commit to podinfo's `master` branch, and clusters labelled `env: test` stay on the release in
+`fleet_apps_podinfo_release`. Renovate opens a pull request when podinfo publishes a release;
+merging it and running `deploy` promotes that release to the test clusters, after it has run on
+dev.
+
+```yaml
+downstream_clusters:
+  - {name: dev, labels: {env: dev}}
+  - {name: staging, labels: {env: test}}
+fleet_apps: "{{ fleet_apps_examples + fleet_apps_staged_rollout }}"
+```
+
+The two apps are GitRepos `podinfo-dev` and `podinfo-test` in `fleet-default` only, so the Rancher
+cluster gets neither. Their releases are `podinfo-dev-charts-podinfo` and
+`podinfo-test-charts-podinfo` in `default`. podinfo's page shows the version each cluster runs
+(contexts from [Kubeconfig](operations.md#kubeconfig)):
+
+```bash
+kubectl --context <host>-staging port-forward svc/podinfo-test-charts-podinfo 9898:9898
+curl -s localhost:9898 | grep '"version"'
+```
+
+`deploy` waits until Fleet reports both GitRepos ready, so create the labelled clusters first.
+The same pattern works for your own apps: one entry per stage with its own `targets`, and
+`revision` on every stage but the first.
 
 ## App URLs
 

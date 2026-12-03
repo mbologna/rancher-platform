@@ -64,8 +64,9 @@ host in the inventory, or for one run with `-e`. `<ip>` below is the host's addr
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `fleet_apps` | `[]` | Git repositories Fleet deploys, as `{name, repo, paths}` with optional `branch`, `workspaces`, `targets`, `keep_resources` and `ingress`. |
+| `fleet_apps` | `[]` | Git repositories Fleet deploys, as `{name, repo, paths}` with optional `branch`, `revision`, `workspaces`, `targets`, `keep_resources` and `ingress`. |
 | `fleet_apps_examples` | four apps | Samples: `podinfo`, `guestbook`, `guestbook-helm`, `guestbook-multi`. |
+| `fleet_apps_staged_rollout` | two apps | podinfo from `master` on clusters labelled `env: dev` and at `fleet_apps_podinfo_release` on `env: test`. See [Staged rollout](fleet-apps.md#staged-rollout). |
 | `fleet_apps_capi_templates` | GitRepo `capi-cluster-templates` | The `fleet/` ClusterClasses, identity and example clusters, from `https://github.com/mbologna/rancher-platform` branch `main`, in `fleet-local` with `keep_resources: true`. Needs `capi_providers_enabled`. |
 | `fleet_apps_ingress_domain` | the sslip.io domain of `rancher_hostname`, else `<ip>.sslip.io` | Wildcard DNS domain for app Ingresses. |
 | `helm_charts` | `[]` | Helm charts for the Rancher cluster, as `{name, repo, namespace}` with optional `chart`, `version`, `values` and `reuse_secret_values`. |
