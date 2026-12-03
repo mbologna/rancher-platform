@@ -142,6 +142,7 @@ metrics_server_version: "3.14.0"
 # Fleet apps: Git repositories that Fleet deploys to the Rancher cluster (workspace fleet-local) and the
 # imported ones (fleet-default). Each entry is {name, repo, paths} plus optional
 #   branch          Fleet defaults to master
+#   revision        a tag or commit to deploy instead of the branch head
 #   workspaces      default [fleet-local, fleet-default]
 #   targets         Fleet GitRepo targets; default [{clusterSelector: {}}], every cluster in the workspace
 #   keep_resources  leave the deployed resources in place when the app is removed; default false

@@ -28,6 +28,7 @@ Your own apps take the form `{name, repo, paths}`, with these optional keys:
 | Key | Default | Meaning |
 |---|---|---|
 | `branch` | `master` (Fleet's default) | Branch to read. |
+| `revision` | | A tag or commit to deploy instead of the head of `branch`. |
 | `workspaces` | `[fleet-local, fleet-default]` | Fleet workspaces that get a GitRepo. |
 | `targets` | `[{clusterSelector: {}}]` | Fleet GitRepo targets; the default is every cluster in the workspace. |
 | `keep_resources` | `false` | Leave the deployed resources in place when the app is removed. |
