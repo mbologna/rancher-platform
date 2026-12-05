@@ -212,7 +212,7 @@ jobs:
                 restartPolicy: Never
                 containers:
                   - name: smoke
-                    image: mirror.gcr.io/library/busybox:1.37
+                    image: mirror.gcr.io/library/busybox:1.38
                     command: [nslookup, kubernetes.default.svc.cluster.local]
           JOB
           kubectl wait job/ci-smoke -n default --for=condition=Complete --timeout=5m

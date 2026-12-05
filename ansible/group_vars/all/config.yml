@@ -213,9 +213,9 @@ fleet_apps_capi_templates:
 helm_charts: []
 # Rancher's chart line follows its minor: 110.x is for Rancher 2.15.
 # renovate: datasource=helm depName=rancher-monitoring registryUrl=https://charts.rancher.io
-rancher_monitoring_version: "110.0.2+up80.9.1-rancher.22"
+rancher_monitoring_version: "110.0.3+up80.9.1-rancher.24"
 # renovate: datasource=helm depName=rancher-backup registryUrl=https://charts.rancher.io
-rancher_backup_version: "110.0.3+up11.0.4"
+rancher_backup_version: "110.0.4+up11.0.5"
 # Prometheus, Grafana and Alertmanager, shown under Monitoring in the Rancher UI. Needs about 2 GB RAM.
 helm_charts_monitoring:
   - {name: rancher-monitoring-crd, repo: "https://charts.rancher.io", version: "{{ rancher_monitoring_version }}",
