@@ -117,7 +117,7 @@ class PlatformTests(unittest.TestCase):
         schema["x-kubernetes-preserve-unknown-fields"] = True
         self.assertTrue(Draft7Validator(kubernetes_schema(schema)).is_valid({"arbitrary": "value"}))
 
-    def test_renovate_keeps_manual_review(self):
+    def test_renovate_rules(self):
         config = json.loads((ROOT.parent / "renovate.json").read_text())
         self.assertEqual(config["extends"], ["github>mbologna/.github//renovate-config.json"])
         rules = config["packageRules"]
@@ -148,26 +148,13 @@ class PlatformTests(unittest.TestCase):
             )
         )
         # rancher_version is the one Rancher pin Renovate moves; nothing tracks the fleet/ copy, which
-        # sync-providers.py derives. Its minors and majors wait for a person, and no later rule turns
-        # automerge back on.
+        # sync-providers.py derives.
         self.assertNotIn("rancher/rancher", json.dumps(config))
-        manual = [
-            rule
-            for rule in rules
-            if "rancher" in rule.get("matchDepNames", [])
-            and rule.get("matchUpdateTypes") == ["minor", "major"]
-            and "automerge" in rule
-        ]
-        self.assertEqual(len(manual), 1)
-        self.assertFalse(manual[0]["automerge"])
-        self.assertIn("manual-review", manual[0]["labels"])
-        self.assertFalse(
-            any(
-                rule.get("automerge")
-                for rule in rules[rules.index(manual[0]) + 1 :]
-                if "rancher" in rule.get("matchDepNames", [])
-            )
-        )
+        # No manual reviews (2026-12-10): every update automerges after its age gate once the e2e and
+        # platform checks pass, so no rule turns automerge off or asks for a person.
+        for rule in rules:
+            self.assertIsNot(rule.get("automerge"), False, rule.get("description"))
+            self.assertNotIn("manual-review", rule.get("labels", []) + rule.get("addLabels", []))
         # The rest of the stack follows Rancher's Turtles catalogue.
         followers = {
             "rancher/turtles",
