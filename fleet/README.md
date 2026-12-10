@@ -229,9 +229,9 @@ GitHub Actions runs three workflows:
 Renovate uses the shared [mbologna/.github preset][preset], so routine updates automerge on
 green CI after its release-age gate. Renovate updates `rancher_version` only: Turtles, core
 CAPI, CAPD, CAPA and CAPRKE2 are disabled there, and Provider sync adds them and the
-`rancher-version` pin to the Rancher update PR. A Rancher patch automerges once the required
-`e2e` and `platform` checks have deployed the stack and provisioned the Docker example; Rancher
-minors and majors wait for a person. The preset lists `github-actions[bot]` in
+`rancher-version` pin to the Rancher update PR. A Rancher update automerges once the required
+`e2e` and `platform` checks have deployed the stack and provisioned the Docker example, minors
+and majors too after their age gate (no manual reviews since 2026-12-10). The preset lists `github-actions[bot]` in
 `gitIgnoredAuthors`, so the sync commit does not stop Renovate from rebasing the branch.
 RKE2 and kind node image patches are grouped and automerge on the same `platform` check, which
 provisions the Docker example on them. AWS CCM patches automerge on the `validate` check, which

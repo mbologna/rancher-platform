@@ -247,24 +247,6 @@
       "allowedVersions": "<111"
     },
     {
-      "description": "Minor and major platform updates need a human decision on compatibility and upgrade order. Patches automerge after the E2E workflow deploys them on the runner. The manual-review label (replacing the automerge one the patch/minor rules set) is what the shared preset's PR note and the PR list read",
-      "matchDepNames": [
-        "rancher/rke2",
-        "rancher",
-        "cert-manager/cert-manager",
-        "kubernetes-minor"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "major"
-      ],
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "manual-review"
-      ]
-    },
-    {
       "description": "A Rancher minor is a major release of this repository (VERSIONING.md in mbologna/.github, pattern A: tags are vX.Y.Z+up<rancher>). It drops Kubernetes minors and changes the bundled Turtles and providers, so the update is committed as a breaking feat, which auto-release turns into a major.",
       "matchDepNames": [
         "rancher"
@@ -344,19 +326,13 @@
       ]
     },
     {
-      "description": "Operating systems (docs/hosts.md): rancher-platform supports only the latest release of each, so an update moves the default OS and drops the previous release from supported_os, a breaking change (feat(deps)!: makes auto-release cut a major). A person merges it after deploying on the new release: CI deploys only on the Ubuntu runner. openSUSE's catalogue has no release dates, and the person who deploys is the gate, so no age gate: 0 days, not timestamp-optional, which waived the gate and listed a repository problem on the dashboard (2026-12).",
+      "description": "Operating systems (docs/hosts.md): rancher-platform supports only the latest release of each, so an update moves the default OS and drops the previous release from supported_os, a breaking change (feat(deps)!: makes auto-release cut a major). It automerges after its age gate and CI (no manual reviews since 2026-12-10); all three come from endoflife.date, with release dates.",
       "matchDepNames": [
         "opensuse-leap",
         "sles",
         "ubuntu"
       ],
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "manual-review"
-      ],
-      "commitMessagePrefix": "feat(deps)!:",
-      "minimumReleaseAge": "0 days"
+      "commitMessagePrefix": "feat(deps)!:"
     },
     {
       "description": "openSUSE Leap in one PR: supported_os, the Lima images and the EC2 AMI move together",
@@ -429,11 +405,11 @@
   ],
   "customDatasources": {
     "opensuse-leap": {
-      "description": "openSUSE Leap releases from get.opensuse.org's own catalogue, which lists each release as soon as it ships; endoflife.date lagged weeks behind (no 16.1 on 2026-11-30). Only Stable ones: Alpha, Beta and RC are not releases, and the EOL Leap 42.x numbering sorts above 16.x. It has no release dates, hence no age gate (0 days) in the operating system rule, which a person merges.",
-      "defaultRegistryUrlTemplate": "https://get.opensuse.org/api/v0/distributions.json",
+      "description": "openSUSE Leap releases from endoflife.date, with their release dates, so an update waits out its age gate and automerges (no manual reviews since 2026-12-10). get.opensuse.org's catalogue, used before, lists a release the day it ships but has no dates at all; endoflife.date adds a release weeks later (no 16.1 on 2026-12-10), which matters little for a yearly release behind a 14-day gate. The legacy 42.x numbering, which sorts above 16.x, is dropped.",
+      "defaultRegistryUrlTemplate": "https://endoflife.date/api/v1/products/opensuse/",
       "format": "json",
       "transformTemplates": [
-        "{\"releases\": [Leap[state = 'Stable'].{\"version\": version}]}"
+        "{\"homepage\": \"https://get.opensuse.org/leap/\", \"releases\": [result.releases[$number(name) < 40 and releaseDate != null].{\"version\": name, \"releaseTimestamp\": releaseDate}]}"
       ]
     }
   }
