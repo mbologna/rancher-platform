@@ -344,7 +344,7 @@
       ]
     },
     {
-      "description": "Operating systems (docs/hosts.md): rancher-platform supports only the latest release of each, so an update moves the default OS and drops the previous release from supported_os, a breaking change (feat(deps)!: makes auto-release cut a major). A person merges it after deploying on the new release: CI deploys only on the Ubuntu runner. openSUSE's catalogue has no release dates, so the age gates do not wait for one.",
+      "description": "Operating systems (docs/hosts.md): rancher-platform supports only the latest release of each, so an update moves the default OS and drops the previous release from supported_os, a breaking change (feat(deps)!: makes auto-release cut a major). A person merges it after deploying on the new release: CI deploys only on the Ubuntu runner. openSUSE's catalogue has no release dates, and the person who deploys is the gate, so no age gate: 0 days, not timestamp-optional, which waived the gate and listed a repository problem on the dashboard (2026-12).",
       "matchDepNames": [
         "opensuse-leap",
         "sles",
@@ -356,7 +356,7 @@
         "manual-review"
       ],
       "commitMessagePrefix": "feat(deps)!:",
-      "minimumReleaseAgeBehaviour": "timestamp-optional"
+      "minimumReleaseAge": "0 days"
     },
     {
       "description": "openSUSE Leap in one PR: supported_os, the Lima images and the EC2 AMI move together",
@@ -429,7 +429,7 @@
   ],
   "customDatasources": {
     "opensuse-leap": {
-      "description": "openSUSE Leap releases from get.opensuse.org's own catalogue, which lists each release as soon as it ships; endoflife.date lagged weeks behind (no 16.1 on 2026-11-30). Only Stable ones: Alpha, Beta and RC are not releases, and the EOL Leap 42.x numbering sorts above 16.x. It has no release dates, hence timestamp-optional in the operating system rule.",
+      "description": "openSUSE Leap releases from get.opensuse.org's own catalogue, which lists each release as soon as it ships; endoflife.date lagged weeks behind (no 16.1 on 2026-11-30). Only Stable ones: Alpha, Beta and RC are not releases, and the EOL Leap 42.x numbering sorts above 16.x. It has no release dates, hence no age gate (0 days) in the operating system rule, which a person merges.",
       "defaultRegistryUrlTemplate": "https://get.opensuse.org/api/v0/distributions.json",
       "format": "json",
       "transformTemplates": [
