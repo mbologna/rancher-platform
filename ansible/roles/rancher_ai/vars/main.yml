@@ -1,4 +1,7 @@
 ---
+rancher_ai_chart_repository: rancher/charts/rancher-ai-agent
+# Rancher's charts number their major after the Rancher minor: 2.13 is 108, 2.15 is 110.
+rancher_ai_chart_major: "{{ (rancher_version.split('.')[1] | int) + 95 }}"
 rancher_ai_config_data: "{{ (rancher_ai_config.resources | first | default({})).get('data', {}) }}"
 rancher_ai_secret_data: "{{ (rancher_ai_secret.resources | first | default({})).get('data', {}) }}"
 rancher_ai_config_keys:
