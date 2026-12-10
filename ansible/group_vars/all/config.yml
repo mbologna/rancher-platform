@@ -41,8 +41,10 @@ rancher_settings: {}
 # AI 1.1.0's agent catalogue annotations target Rancher 2.13 / Kubernetes <1.35, despite the
 # quick start saying Rancher >=2.13. Direct Helm installation intentionally leaves our pins unchanged.
 rancher_ai_enabled: true
-# renovate: datasource=docker depName=registry.suse.com/rancher/charts/rancher-ai-agent
-rancher_ai_agent_version: "110.0.0+up1.1.0"
+# The upstream AI agent release (rancher/rancher-ai-agent). The role installs SUSE's chart
+# package of it for the pinned Rancher minor (1.1.1 on Rancher 2.15: 110.0.1+up1.1.1).
+# renovate: datasource=github-tags depName=rancher/rancher-ai-agent
+rancher_ai_agent_version: "1.1.1"
 # renovate: datasource=github-releases depName=rancher/rancher-ai-ui
 rancher_ai_ui_version: "1.1.0"
 # Name Rancher answers on. Set it per host in the inventory to override the default: the host's

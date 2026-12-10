@@ -148,8 +148,8 @@ class PlatformTests(unittest.TestCase):
             )
         )
         # rancher_version is the one Rancher pin Renovate moves; nothing tracks the fleet/ copy, which
-        # sync-providers.py derives.
-        self.assertNotIn("rancher/rancher", json.dumps(config))
+        # sync-providers.py derives. (rancher/rancher-ai-agent, another repository, may appear.)
+        self.assertNotRegex(json.dumps(config), r"rancher/rancher(?![\w-])")
         # No manual reviews (2026-12-10): every update automerges after its age gate once the e2e and
         # platform checks pass, so no rule turns automerge off or asks for a person.
         for rule in rules:

@@ -247,6 +247,13 @@
       "allowedVersions": "<111"
     },
     {
+      "description": "Rancher AI agent: rancher_ai_agent_version pins the upstream release (tags vX.Y.Z, dated), not SUSE's chart package (110.0.1+up1.1.1 on registry.suse.com, whose tags carry no dates and write + as _). The rancher_ai role picks the package of that release for the pinned Rancher minor at deploy time, so e2e tests each update. The agent-* and rancher-ai-agent-* tags are older release names.",
+      "matchDepNames": [
+        "rancher/rancher-ai-agent"
+      ],
+      "extractVersion": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
       "description": "A Rancher minor is a major release of this repository (VERSIONING.md in mbologna/.github, pattern A: tags are vX.Y.Z+up<rancher>). It drops Kubernetes minors and changes the bundled Turtles and providers, so the update is committed as a breaking feat, which auto-release turns into a major.",
       "matchDepNames": [
         "rancher"

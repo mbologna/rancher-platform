@@ -38,11 +38,51 @@
   loop: "{{ rancher_ai_secret_keys | dict2items }}"
   no_log: true
 
+# rancher_ai_agent_version is the upstream release, which has dates for Renovate. SUSE packages
+# it per Rancher minor as <chart major>.x.y+up<release>, tagged with _ for + in the registry
+# (no dates there), so pick that package here.
+- name: Get an anonymous pull token for the Rancher AI agent chart
+  ansible.builtin.uri:
+    url: >-
+      https://scc.suse.com/api/registry/authorize?service=SUSE+Linux+Docker+Registry&scope=repository:{{
+      rancher_ai_chart_repository }}:pull
+  register: rancher_ai_registry_token
+  no_log: true
+
+- name: List the Rancher AI agent chart packages
+  ansible.builtin.uri:
+    url: https://registry.suse.com/v2/{{ rancher_ai_chart_repository }}/tags/list
+    headers:
+      Authorization: Bearer {{ rancher_ai_registry_token.json.token }}
+  register: rancher_ai_chart_tags
+
+- name: Pick the Rancher AI agent chart package of {{ rancher_ai_agent_version }}
+  ansible.builtin.set_fact:
+    rancher_ai_chart_version: >-
+      {%- set ns = namespace(tag='', key=-1) -%}
+      {%- set release = rancher_ai_agent_version | regex_escape -%}
+      {%- set pattern = rancher_ai_chart_major ~ '\.[0-9]+\.[0-9]+_up' ~ release ~ '$' -%}
+      {%- for tag in rancher_ai_chart_tags.json.tags | select('match', pattern) -%}
+      {%- set parts = tag.split('_')[0].split('.') -%}
+      {%- set key = (parts[1] | int) * 100000 + (parts[2] | int) -%}
+      {%- if key > ns.key -%}{%- set ns.tag = tag -%}{%- set ns.key = key -%}{%- endif -%}
+      {%- endfor -%}
+      {{ ns.tag | replace('_', '+') }}
+
+- name: Require a Rancher AI agent chart package of {{ rancher_ai_agent_version }}
+  ansible.builtin.assert:
+    that: rancher_ai_chart_version | length > 0
+    fail_msg: >-
+      registry.suse.com has no {{ rancher_ai_chart_repository }} {{ rancher_ai_chart_major }}.x.y+up{{
+      rancher_ai_agent_version }} (Rancher {{ rancher_version }}) yet. Keep the previous
+      rancher_ai_agent_version until SUSE packages this release.
+    quiet: true
+
 - name: Install or upgrade the Rancher AI agent and MCP
   kubernetes.core.helm:
     name: rancher-ai-agent
-    chart_ref: oci://registry.suse.com/rancher/charts/rancher-ai-agent
-    chart_version: "{{ rancher_ai_agent_version }}"
+    chart_ref: oci://registry.suse.com/{{ rancher_ai_chart_repository }}
+    chart_version: "{{ rancher_ai_chart_version }}"
     release_namespace: cattle-ai-agent-system
     create_namespace: true
     binary_path: "{{ helm_bin }}"

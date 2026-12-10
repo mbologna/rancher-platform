@@ -109,7 +109,7 @@ Renovate keeps these current; the values are in `config.yml`.
 | `rke2_version` | RKE2 on the host, and the default of rke2 downstream clusters |
 | `cert_manager_version` | cert-manager |
 | `rancher_version` | Rancher chart |
-| `rancher_ai_agent_version`, `rancher_ai_ui_version` | Rancher AI agent chart and UI extension |
+| `rancher_ai_agent_version`, `rancher_ai_ui_version` | Rancher AI agent (upstream release; the role installs SUSE's chart package of it for the Rancher minor) and UI extension |
 | `helm_version`, `helm_diff_version` | Helm 4 and the helm-diff plugin |
 | `k8s_python_kubernetes_version`, `k8s_python_pyyaml_version` | Python packages of the virtualenv the Kubernetes modules run in |
 | `registry_cache_image_version` | `registry` image of the image cache |
