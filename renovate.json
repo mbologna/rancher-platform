@@ -409,15 +409,5 @@
     "fleet/clusterclasses/aws-rke2/clusterclass.yaml",
     "fleet/clusterclasses/aws-rke2/aws-ccm.yaml",
     "fleet/clusterclasses/docker-rke2/clusterclass.yaml"
-  ],
-  "customDatasources": {
-    "opensuse-leap": {
-      "description": "openSUSE Leap releases from endoflife.date, with their release dates, so an update waits out its age gate and automerges (no manual reviews since 2026-12-10). get.opensuse.org's catalogue, used before, lists a release the day it ships but has no dates at all; endoflife.date adds a release weeks later (no 16.1 on 2026-12-10), which matters little for a yearly release behind a 14-day gate. The legacy 42.x numbering, which sorts above 16.x, is dropped.",
-      "defaultRegistryUrlTemplate": "https://endoflife.date/api/v1/products/opensuse/",
-      "format": "json",
-      "transformTemplates": [
-        "{\"homepage\": \"https://get.opensuse.org/leap/\", \"releases\": [result.releases[$number(name) < 40 and releaseDate != null].{\"version\": name, \"releaseTimestamp\": releaseDate}]}"
-      ]
-    }
-  }
+  ]
 }
