@@ -13,7 +13,7 @@ jobs:
   # OpenTofu fmt/validate, tflint, yamllint, actionlint and a trivy config scan,
   # from mbologna/.github's shared Terraform workflow.
   terraform:
-    uses: mbologna/.github/.github/workflows/terraform-ci.yml@dd489ac73de33665b5e9ba56e8310705099e5e5c # main
+    uses: mbologna/.github/.github/workflows/terraform-ci.yml@b17b59b250b5b13f6a681bb0b3ced319db43d201 # main
     # security-events: the Trivy IaC scan's SARIF upload.
     permissions:
       contents: read
