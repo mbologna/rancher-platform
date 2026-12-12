@@ -13,14 +13,14 @@ jobs:
   # OpenTofu fmt/validate, tflint, yamllint, actionlint and a trivy config scan,
   # from mbologna/.github's shared Terraform workflow.
   terraform:
-    uses: mbologna/.github/.github/workflows/terraform-ci.yml@fa4608cbce429be870ae018fd43c70fcee44d110 # main
+    uses: mbologna/.github/.github/workflows/terraform-ci.yml@dd489ac73de33665b5e9ba56e8310705099e5e5c # main
     # security-events: the Trivy IaC scan's SARIF upload.
     permissions:
       contents: read
       security-events: write
     with:
       working_dir: terraform
-      opentofu_version: "1.13.10"
+      opentofu_version: "1.13.11"
 
   # The rest of the pre-commit hooks (ansible-lint, shellcheck, yamllint, ...).
   # The Terraform ones are skipped: the job above runs them with pinned tools.
@@ -31,7 +31,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Run pre-commit
         env:

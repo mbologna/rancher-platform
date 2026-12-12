@@ -9,7 +9,7 @@ requires-python = ">=3.13"
 # pre-commit, which runs the lint hooks
 lint = ["pre-commit==4.7.0"]
 # The Ansible controller that CI deploys with
-ansible = ["ansible-core==2.22.0"]
+ansible = ["ansible-core==2.22.1"]
 # fleet/scripts: validate-repo.py --schemas
 fleet = ["jsonschema==4.26.0"]
 
