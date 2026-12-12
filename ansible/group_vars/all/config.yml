@@ -2,7 +2,7 @@
 # Central configuration. Every version pin below is tracked by Renovate (see renovate.json).
 
 # renovate: datasource=github-releases depName=rancher/rke2
-rke2_version: "v1.36.6+rke2r2"
+rke2_version: "v1.36.7+rke2r1"
 # etcd snapshots: RKE2 writes them to /var/lib/rancher/rke2/server/db/snapshots on the host.
 rke2_etcd_snapshot_schedule: "0 */12 * * *"
 rke2_etcd_snapshot_retention: 5
@@ -64,7 +64,7 @@ rancher_letsencrypt_environment: production
 # renovate: datasource=github-releases depName=helm/helm
 helm_version: "v4.3.2"
 # renovate: datasource=github-releases depName=databus23/helm-diff
-helm_diff_version: "v3.15.15"
+helm_diff_version: "v3.15.16"
 
 # Docker on the host is required by the CAPD (Docker) infrastructure provider.
 install_docker: true
@@ -86,7 +86,7 @@ registry_cache_upstreams:
 # Address the caches listen on; RKE2 and the kind nodes must reach it.
 registry_cache_address: "{{ ansible_facts.default_ipv4.address }}"
 # renovate: datasource=docker depName=registry
-registry_cache_image_version: "3.1.2"
+registry_cache_image_version: "3.1.3"
 # Registry name -> mirror URL, empty when the cache is off.
 registry_cache_mirrors: >-
   {{ dict(registry_cache_upstreams | map(attribute='registry')
@@ -266,7 +266,7 @@ helm_charts_longhorn:
       persistence: {defaultClass: false, defaultClassReplicaCount: 1}
       defaultSettings: {defaultReplicaCount: 1}
 # renovate: datasource=helm depName=harbor registryUrl=https://helm.goharbor.io
-harbor_version: "1.19.4"
+harbor_version: "1.19.5"
 # Harbor container registry at http://harbor.<fleet_apps_ingress_domain>, for testing private
 # registries. Its data is in emptyDir volumes and is lost when a pod restarts. The admin password is
 # harbor_admin_password from secrets.yml, else rancher_bootstrap_password.
