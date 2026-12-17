@@ -10,7 +10,8 @@ ansible-core that CI deploys with (`--group ansible`) and the Fleet validator's 
 
 Every pull request runs:
 
-- the same hooks, plus Terraform and OpenTofu validation of `terraform/`, tflint and a Trivy
+- the same hooks, among them the [support matrix](support-matrix.md) check of the version pins,
+  plus Terraform and OpenTofu validation of `terraform/`, tflint and a Trivy
   configuration scan of the repository, in the [Lint workflow](../.github/workflows/lint.yml),
   and zizmor in the [Security workflow](../.github/workflows/security.yml);
 - a link check in the Lint workflow: [lychee](https://lychee.cli.rs/) checks that the relative

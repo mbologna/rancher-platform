@@ -1,0 +1,41 @@
+# The rows of SUSE's support matrices that rancher-platform's pins must respect. Read by
+# scripts/check-support-matrix.py, which pre-commit runs. docs/support-matrix.md describes how to
+# refresh it when SUSE publishes a new matrix.
+#
+# rancher: per Rancher minor, from the matrix of its newest patch release.
+#   kubernetes: the RKE2 and K3s minors certified for the Rancher cluster and for downstream
+#     clusters (the same range for both).
+#   community, prime: whether the line has community or Prime releases.
+#   os: node operating systems certified for RKE2 and K3s nodes; openSUSE Leap is validated
+#     through SLES.
+# harvester: per Harvester minor, the Rancher minors it pairs with.
+---
+rancher:
+  "2.15":
+    source: https://www.suse.com/suse-rancher/support-matrix/all-supported-versions/rancher-v2-15-5/
+    checked: 2026-12-17
+    kubernetes: {min: "1.34", max: "1.36"}
+    community: true
+    prime: true
+    os:
+      sles: ["16.0", "15 SP7"]
+      sl-micro: ["6.2", "6.1"]
+      rhel: ["10.2", "10.0", "9.8", "9.6", "8.10"]
+      ubuntu: ["26.04", "24.04", "22.04"]
+  "2.16":
+    source: https://www.suse.com/suse-rancher/support-matrix/all-supported-versions/rancher-v2-16-1/
+    checked: 2026-12-17
+    kubernetes: {min: "1.35", max: "1.37"}
+    community: true
+    prime: true
+    os:
+      sles: ["16.1", "16.0", "15 SP7"]
+      sl-micro: ["6.2"]
+      rhel: ["10.2", "10.0", "9.8", "9.6", "8.10"]
+      ubuntu: ["26.04", "24.04", "22.04"]
+
+harvester:
+  "1.9":
+    source: https://www.suse.com/suse-harvester/support-matrix/all-supported-versions/harvester-v1-9-x/
+    checked: 2026-12-17
+    rancher: ["2.15"]
