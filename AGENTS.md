@@ -23,6 +23,8 @@ SemVer with the pinned Rancher as build metadata: `vX.Y.Z+up<rancher_version>`, 
   `cd fleet && uv run --locked --only-group fleet python -m unittest discover -s tests`.
   Supported operating systems are the latest release of each (`supported_os` in
   `ansible/main.yml`); Renovate moves them, the Lima images and `leap_version` as `feat(deps)!:`.
-- `rancher_version` is the one Rancher pin. `fleet/scripts/sync-providers.py` derives the
-  `# rancher-version:`, Turtles and provider pins in `fleet/platform/` from it; run it after
-  changing `rancher_version` (Provider sync does on pull requests).
+- `rancher_version` is the community Rancher pin that the release metadata and `fleet/platform/`
+  follow; `rancher_prime_version` pins Rancher Prime. `fleet/scripts/sync-providers.py` derives
+  the `# rancher-version:`, Turtles and provider pins in `fleet/platform/` from
+  `rancher_version`; run it after changing `rancher_version` (Provider sync does on pull
+  requests).
