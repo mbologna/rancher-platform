@@ -7,12 +7,15 @@
   vars:
     # The latest release of each system in docs/hosts.md, as "<ID> <VERSION_ID>" from
     # /etc/os-release. Leap Immutable reports opensuse-leap like standard Leap; Leap Micro and
-    # MicroOS have IDs of their own. CI deploys on its Ubuntu runner.
+    # MicroOS have IDs of their own. SUSE Linux Micro reports the SLES base it is built on, so it is
+    # named from SUSE_SUPPORT_PRODUCT instead (sl-micro <version>). CI deploys on its Ubuntu runner.
     supported_os:
       # renovate: datasource=custom.opensuse-leap depName=opensuse-leap
       - opensuse-leap 16.1
       # renovate: datasource=endoflife-date depName=sles
       - sles 16.1
+      # renovate: datasource=endoflife-date depName=suse-linux-micro
+      - sl-micro 6.2
       # renovate: datasource=endoflife-date depName=ubuntu versioning=ubuntu
       - ubuntu 26.04
   tasks:
@@ -29,15 +32,21 @@
 
     # Raw, so it needs only a shell on the host and runs before anything else.
     - name: Read the operating system
-      ansible.builtin.raw: . /etc/os-release && echo "${ID} ${VERSION_ID}"
+      ansible.builtin.raw: >-
+        . /etc/os-release && if [ "${SUSE_SUPPORT_PRODUCT:-}" = "SUSE Linux Micro" ];
+        then echo "sl-micro ${SUSE_SUPPORT_PRODUCT_VERSION}"; else echo "${ID} ${VERSION_ID}"; fi
       register: host_os
       changed_when: false
 
+    - name: Record the operating system
+      ansible.builtin.set_fact:
+        host_os_id: "{{ host_os.stdout | trim }}"
+
     - name: Require a supported operating system
       ansible.builtin.assert:
-        that: host_os.stdout | trim in supported_os
+        that: host_os_id in supported_os
         fail_msg: >-
-          {{ host_os.stdout | trim }} is not supported: rancher-platform is tested on
+          {{ host_os_id }} is not supported: rancher-platform is tested on
           {{ supported_os | join(', ') }} (see docs/hosts.md). Set allow_unsupported_os: true to
           deploy anyway.
         quiet: true

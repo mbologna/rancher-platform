@@ -1,0 +1,6 @@
+---
+# Rancher's RPM repository of RKE2's SELinux policy for SUSE Linux Micro (the one RKE2's install
+# script uses on SL Micro).
+rke2_selinux_repo: https://rpm.rancher.io/rke2/stable/common/slemicro/noarch
+# Its signing key; the repository publishes no repomd.xml.key for zypper to import.
+rke2_selinux_repo_key: https://rpm.rancher.io/public.key
