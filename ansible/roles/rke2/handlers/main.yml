@@ -1,4 +1,12 @@
 ---
+# Removes the enablement link of an earlier deploy, which points at the unit under /usr/local;
+# "Enable and start RKE2" links the copy in /etc/systemd/system.
+- name: Unlink the RKE2 unit under /usr/local
+  ansible.builtin.systemd_service:
+    name: rke2-server
+    enabled: false
+    daemon_reload: true
+
 - name: Restart rke2
   ansible.builtin.systemd_service:
     name: rke2-server

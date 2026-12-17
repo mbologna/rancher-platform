@@ -83,6 +83,18 @@
       changed_when: true
       notify: Restart rke2
 
+# Leap 16, SLES 16 and SUSE Linux Micro mount /usr/local as a btrfs subvolume after systemd has
+# loaded its units at boot, so a unit file there never starts on boot. The install script moves the
+# units to /etc/systemd/system when it installs to /opt/rke2, but not with the pinned prefix.
+- name: Copy the RKE2 units to /etc/systemd/system
+  ansible.builtin.copy:
+    src: "{{ rke2_install_prefix }}/lib/systemd/system/{{ item }}"
+    dest: /etc/systemd/system/{{ item }}
+    remote_src: true
+    mode: "0644"
+  loop: [rke2-server.service, rke2-agent.service]
+  notify: Unlink the RKE2 unit under /usr/local
+
 - name: Create the RKE2 config directory
   ansible.builtin.file:
     path: /etc/rancher/rke2
