@@ -1,0 +1,7 @@
+name: capi-cluster-templates-clusters-docker-k3s-example
+helm:
+  releaseName: capi-cluster-templates-clusters-docker-k3s-example
+defaultNamespace: default
+
+dependsOn:
+  - name: capi-cluster-templates-clusterclasses-docker-k3s

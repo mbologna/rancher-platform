@@ -6,12 +6,14 @@ release: CAPRKE2, CAPD (`capd_enabled`, which follows `install_docker`) and, onc
 `capa-credentials` and `cluster-identity` Secrets. Provider versions and settings come from
 [`fleet/platform/`](../fleet/platform/) in the checkout, so a tag deploys the providers it was
 tested with; `capi_providers_values_url` fetches another values file instead.
-`capi_providers_enabled: false` stops `deploy` managing the providers and leaves an existing
-release in place.
+The chart has no k3s providers, so `deploy` also applies the k3s bootstrap and control plane
+providers from [`fleet/platform/k3s-providers.yaml`](../fleet/platform/k3s-providers.yaml)
+(`capi_providers_k3s_enabled`). `capi_providers_enabled: false` stops `deploy` managing the
+providers and leaves an existing release in place.
 
-[`fleet/`](../fleet/README.md) holds ClusterClasses, a shared AWS identity and three example
+[`fleet/`](../fleet/README.md) holds ClusterClasses, a shared AWS identity and four example
 clusters as Fleet bundles: `docker-rke2-example` (Docker containers on the host, for development,
-and the preferred way to run RKE2 on Docker),
+and the preferred way to run RKE2 on Docker), `docker-k3s-example` (the same with k3s),
 `aws-rke2-example` (EC2 behind an internal NLB) and `aws-eks-example` (EKS with a managed node
 group). Turtles imports each cluster into Rancher once it is ready. Register them by adding
 `fleet_apps_capi_templates` to `fleet_apps`, with its `repo` pointed at your fork, or by applying

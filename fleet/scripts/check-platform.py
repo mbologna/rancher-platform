@@ -29,7 +29,7 @@ def yaml_documents(path):
     return [json.loads(line) for line in result.stdout.splitlines() if line]
 
 
-def provider_errors(items, expected):
+def provider_errors(items, expected, chart_owned=True):
     errors = []
     for provider_type, name, namespace, version in expected:
         matches = [
@@ -46,7 +46,11 @@ def provider_errors(items, expected):
         annotations = provider["metadata"].get("annotations", {})
         # Rancher-managed Turtles creates the core provider as a Helm hook, which has no release annotation.
         hook_owned = provider_type == "core" and "helm.sh/hook" in annotations
-        if annotations.get("meta.helm.sh/release-name") != release and not hook_owned:
+        if (
+            chart_owned
+            and annotations.get("meta.helm.sh/release-name") != release
+            and not hook_owned
+        ):
             errors.append(f"{provider_type}/{name}: expected platform Helm release {release}")
         if provider["metadata"]["namespace"] not in (
             namespace,
@@ -84,9 +88,9 @@ def main():
     parser.add_argument(
         "--without",
         action="append",
-        choices=("aws", "docker"),
+        choices=("aws", "docker", "k3s"),
         default=[],
-        help="Skip the checks of an infrastructure provider the deploy left out; repeatable",
+        help="Skip the checks of a provider the deploy left out; repeatable",
     )
     args = parser.parse_args()
     errors = []
@@ -122,11 +126,16 @@ def main():
         if provider_type == "infrastructure" and name in args.without:
             continue
         expected.append((provider_type, name, values[key]["namespace"], values[key]["version"]))
-    errors.extend(
-        provider_errors(
-            kubectl("get", "capiproviders.turtles-capi.cattle.io", "-A")["items"], expected
-        )
-    )
+    capiproviders = kubectl("get", "capiproviders.turtles-capi.cattle.io", "-A")["items"]
+    errors.extend(provider_errors(capiproviders, expected))
+    # The chart has no k3s providers; the Ansible role applies platform/k3s-providers.yaml.
+    if "k3s" not in args.without:
+        k3s = [
+            (item["spec"]["type"], "k3s", item["metadata"]["namespace"], item["spec"]["version"])
+            for item in yaml_documents(ROOT / "platform/k3s-providers.yaml")
+            if item.get("kind") == "CAPIProvider"
+        ]
+        errors.extend(provider_errors(capiproviders, k3s, chart_owned=False))
     server = kubectl("version")["serverVersion"]
     minor = int(re.match(r"\d+", server["minor"])[0])
     if server["major"] != "1" or minor not in (34, 35, 36):
@@ -149,6 +158,8 @@ def main():
         for name, controller in (
             ("aws", "capa-controller-manager"),
             ("docker", "capd-controller-manager"),
+            ("k3s", "capi-k3s-bootstrap-controller-manager"),
+            ("k3s", "capi-k3s-control-plane-controller-manager"),
         )
         if name not in args.without
     ]
@@ -207,8 +218,11 @@ def main():
         "rke2configtemplates.bootstrap.cluster.x-k8s.io",
         "dockermachinetemplates.infrastructure.cluster.x-k8s.io",
         "dockerclustertemplates.infrastructure.cluster.x-k8s.io",
+        "kthreescontrolplanetemplates.controlplane.cluster.x-k8s.io",
+        "kthreesconfigtemplates.bootstrap.cluster.x-k8s.io",
     }
-    required = {crd for crd in required if not any(crd.startswith(name) for name in args.without)}
+    skipped = [{"k3s": "kthrees"}.get(name, name) for name in args.without]
+    required = {crd for crd in required if not any(crd.startswith(name) for name in skipped)}
     for crd in kubectl("get", "crds")["items"]:
         if crd["metadata"]["name"] not in required:
             continue

@@ -31,7 +31,9 @@ A single host in `servers` and no `agents` group is the default layout and behav
   Cluster API, the downstream clusters, the kubeconfig) runs once, on the first server.
 - Rancher runs one replica per server, up to three. Traefik runs on every node.
 - Docker, and with it kind, CAPD and the image cache, runs on the first server only. Every node
-  pulls through the cache when it is on.
+  pulls through the cache when it is on. Only the first server reaches CAPD's `kind` network, so
+  a CAPD cluster stalls when a CAPI controller or Turtles runs on another server
+  ([#188](https://github.com/mbologna/rancher-platform/issues/188)).
 
 ## The virtual IP
 

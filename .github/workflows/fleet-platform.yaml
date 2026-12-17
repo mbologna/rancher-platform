@@ -3,9 +3,10 @@ name: Fleet platform check
 
 # Builds a disposable management cluster on the runner with this repository's Ansible (RKE2,
 # Rancher, Turtles), which installs fleet/platform/providers-values.yaml from the same checkout,
-# runs fleet/scripts/check-platform.py, then provisions fleet/clusters/docker-rke2-example through
-# Fleet, CAPI and CAPD, waits for Turtles to import it into Rancher, runs a pod on it and deletes
-# it. Rancher is the Ansible deploy's rancher_version, which the fleet/platform/ pins follow.
+# runs fleet/scripts/check-platform.py, then provisions fleet/clusters/docker-rke2-example and
+# docker-k3s-example through Fleet, CAPI and CAPD, waits for Turtles to import them into Rancher,
+# runs a pod on each and deletes them. Rancher is the Ansible deploy's rancher_version, which the
+# fleet/platform/ pins follow.
 # CAPA gets dummy keys so its controller starts; nothing calls AWS. The e2e workflow covers the
 # rest of the Ansible.
 
@@ -27,7 +28,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CLUSTER: docker-rke2-example
+  CLUSTERS: docker-rke2-example docker-k3s-example
 
 jobs:
   changes:
@@ -49,7 +50,7 @@ jobs:
           fi
           files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --jq '.[].filename')
           echo "${files}"
-          pattern='^(fleet/platform/|fleet/clusterclasses/docker-rke2/|fleet/clusters/docker-rke2-example/|fleet/gitrepo\.yaml$|fleet/scripts/check-platform\.py$|ansible/roles/capi_providers/|\.github/workflows/fleet-platform\.yaml$)'
+          pattern='^(fleet/platform/|fleet/clusterclasses/docker-(rke2|k3s)/|fleet/clusters/docker-(rke2|k3s)-example/|fleet/gitrepo\.yaml$|fleet/scripts/check-platform\.py$|ansible/roles/capi_providers/|\.github/workflows/fleet-platform\.yaml$)'
           if grep -qE "${pattern}" <<< "${files}"; then
             echo "platform=true" >> "${GITHUB_OUTPUT}"
           else
@@ -139,7 +140,7 @@ jobs:
           clusterctl version
 
       # The path a user takes: gitrepo.yaml, pointed at this commit and narrowed to the Docker
-      # class and example (the AWS bundles need real values and credentials).
+      # classes and examples (the AWS bundles need real values and credentials).
       - name: Register this commit as the Fleet GitRepo
         id: gitrepo
         working-directory: fleet
@@ -148,58 +149,67 @@ jobs:
           REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           yq '.spec.repo = strenv(REPO_URL) | .spec.revision = strenv(REVISION) | del(.spec.branch)
-            | .spec.paths = ["fleet/clusterclasses/docker-rke2", "fleet/clusters/docker-rke2-example"]' gitrepo.yaml \
+            | .spec.paths = ["fleet/clusterclasses/docker-rke2", "fleet/clusters/docker-rke2-example",
+                             "fleet/clusterclasses/docker-k3s", "fleet/clusters/docker-k3s-example"]' gitrepo.yaml \
             > "${RUNNER_TEMP}/gitrepo.yaml"
           cat "${RUNNER_TEMP}/gitrepo.yaml"
           kubectl apply -f "${RUNNER_TEMP}/gitrepo.yaml"
 
-      - name: Wait for Fleet to create the cluster
+      - name: Wait for Fleet to create the clusters
         run: |
-          for _ in $(seq 60); do
-            kubectl get "clusters.cluster.x-k8s.io/${CLUSTER}" -n default 2>/dev/null && exit 0
-            sleep 10
+          for cluster in ${CLUSTERS}; do
+            for attempt in $(seq 60); do
+              kubectl get "clusters.cluster.x-k8s.io/${cluster}" -n default 2>/dev/null && break
+              if [ "${attempt}" -eq 60 ]; then
+                kubectl get gitrepo,bundles -n fleet-local -o wide
+                exit 1
+              fi
+              sleep 10
+            done
           done
-          kubectl get gitrepo,bundles -n fleet-local -o wide
-          exit 1
 
-      - name: Wait for CAPI to provision the cluster
+      - name: Wait for CAPI to provision the clusters
         working-directory: fleet
         run: |
-          kubectl wait "clusters.cluster.x-k8s.io/${CLUSTER}" -n default --timeout=15m \
-            --for=jsonpath='{.status.phase}'=Provisioned
-          kubectl wait "clusters.cluster.x-k8s.io/${CLUSTER}" -n default --timeout=15m --for=condition=Available
-          expected=$(yq -o=json '.' "clusters/${CLUSTER}/cluster.yaml" |
-            jq '.spec.topology | .controlPlane.replicas + ([.workers.machineDeployments[]?.replicas] | add // 0)')
-          selector="cluster.x-k8s.io/cluster-name=${CLUSTER}"
-          kubectl wait machines.cluster.x-k8s.io -n default -l "${selector}" --timeout=5m \
-            --for=jsonpath='{.status.phase}'=Running
-          running=$(kubectl get machines.cluster.x-k8s.io -n default -l "${selector}" -o json |
-            jq '[.items[] | select(.status.phase == "Running")] | length')
-          echo "Running machines: ${running} of ${expected}"
-          test "${running}" -eq "${expected}"
-          clusterctl describe cluster "${CLUSTER}" -n default
-
-      - name: Wait for Turtles to import the cluster into Rancher
-        run: |
-          selector="cluster-api.cattle.io/capi-cluster-owner=${CLUSTER},cluster-api.cattle.io/capi-cluster-owner-ns=default"
-          for _ in $(seq 60); do
-            rancher_cluster=$(kubectl get clusters.management.cattle.io -l "${selector}" -o name)
-            [ -n "${rancher_cluster}" ] && break
-            sleep 10
+          for cluster in ${CLUSTERS}; do
+            kubectl wait "clusters.cluster.x-k8s.io/${cluster}" -n default --timeout=15m \
+              --for=jsonpath='{.status.phase}'=Provisioned
+            kubectl wait "clusters.cluster.x-k8s.io/${cluster}" -n default --timeout=15m --for=condition=Available
+            expected=$(yq -o=json '.' "clusters/${cluster}/cluster.yaml" |
+              jq '.spec.topology | .controlPlane.replicas + ([.workers.machineDeployments[]?.replicas] | add // 0)')
+            selector="cluster.x-k8s.io/cluster-name=${cluster}"
+            kubectl wait machines.cluster.x-k8s.io -n default -l "${selector}" --timeout=5m \
+              --for=jsonpath='{.status.phase}'=Running
+            running=$(kubectl get machines.cluster.x-k8s.io -n default -l "${selector}" -o json |
+              jq '[.items[] | select(.status.phase == "Running")] | length')
+            echo "${cluster}: running machines: ${running} of ${expected}"
+            test "${running}" -eq "${expected}"
+            clusterctl describe cluster "${cluster}" -n default
           done
-          test -n "${rancher_cluster}"
-          kubectl wait "${rancher_cluster}" --timeout=10m --for=condition=Ready
-          kubectl get "${rancher_cluster}" -o wide
 
-      - name: Run a pod on the downstream cluster
+      - name: Wait for Turtles to import the clusters into Rancher
         run: |
-          downstream="${RUNNER_TEMP}/downstream.yaml"
-          (umask 077 && kubectl get secret "${CLUSTER}-kubeconfig" -n default -o jsonpath='{.data.value}' |
+          for cluster in ${CLUSTERS}; do
+            selector="cluster-api.cattle.io/capi-cluster-owner=${cluster},cluster-api.cattle.io/capi-cluster-owner-ns=default"
+            for _ in $(seq 60); do
+              rancher_cluster=$(kubectl get clusters.management.cattle.io -l "${selector}" -o name)
+              [ -n "${rancher_cluster}" ] && break
+              sleep 10
+            done
+            test -n "${rancher_cluster}"
+            kubectl wait "${rancher_cluster}" --timeout=10m --for=condition=Ready
+            kubectl get "${rancher_cluster}" -o wide
+          done
+
+      - name: Run a pod on each downstream cluster
+        run: |
+          for cluster in ${CLUSTERS}; do
+          downstream="${RUNNER_TEMP}/${cluster}.yaml"
+          (umask 077 && kubectl get secret "${cluster}-kubeconfig" -n default -o jsonpath='{.data.value}' |
             base64 -d > "${downstream}")
-          export KUBECONFIG="${downstream}"
-          kubectl wait nodes --all --for=condition=Ready --timeout=5m
-          kubectl get nodes -o wide
-          cat <<'JOB' | kubectl apply -f -
+          kubectl --kubeconfig "${downstream}" wait nodes --all --for=condition=Ready --timeout=5m
+          kubectl --kubeconfig "${downstream}" get nodes -o wide
+          cat <<'JOB' | kubectl --kubeconfig "${downstream}" apply -f -
           apiVersion: batch/v1
           kind: Job
           metadata:
@@ -215,8 +225,9 @@ jobs:
                     image: mirror.gcr.io/library/busybox:1.38
                     command: [nslookup, kubernetes.default.svc.cluster.local]
           JOB
-          kubectl wait job/ci-smoke -n default --for=condition=Complete --timeout=5m
-          kubectl logs job/ci-smoke -n default
+          kubectl --kubeconfig "${downstream}" wait job/ci-smoke -n default --for=condition=Complete --timeout=5m
+          kubectl --kubeconfig "${downstream}" logs job/ci-smoke -n default
+          done
 
       - name: Show cluster state
         if: failure()
@@ -225,13 +236,16 @@ jobs:
           kubectl get pods -A || true
           kubectl get gitrepo,bundles -n fleet-local -o wide || true
           kubectl get bundledeployments -A -o wide || true
-          clusterctl describe cluster "${CLUSTER}" -n default --show-conditions all || true
+          for cluster in ${CLUSTERS}; do
+            clusterctl describe cluster "${cluster}" -n default --show-conditions all || true
+          done
           kubectl get clusters.cluster.x-k8s.io,machines.cluster.x-k8s.io,dockerclusters,dockermachines \
             -A -o wide || true
-          kubectl get rke2controlplanes,rke2configs -A -o wide || true
+          kubectl get rke2controlplanes,rke2configs,kthreescontrolplanes,kthreesconfigs -A -o wide || true
           kubectl get clusters.management.cattle.io -o wide || true
           for name in capi-controller-manager capd-controller-manager rke2-bootstrap-controller-manager \
-              rke2-control-plane-controller-manager rancher-turtles-controller-manager; do
+              rke2-control-plane-controller-manager capi-k3s-bootstrap-controller-manager \
+              capi-k3s-control-plane-controller-manager rancher-turtles-controller-manager; do
             namespace=$(kubectl get deployments -A --field-selector "metadata.name=${name}" \
               -o jsonpath='{.items[0].metadata.namespace}' 2>/dev/null) || continue
             [ -n "${namespace}" ] || continue
@@ -240,23 +254,28 @@ jobs:
             echo "::endgroup::"
           done
           docker ps -a || true
-          for container in $(docker ps -aq --filter "label=io.x-k8s.kind.cluster=${CLUSTER}"); do
-            echo "::group::$(docker inspect -f '{{.Name}}' "${container}") RKE2 journal"
-            docker exec "${container}" journalctl -u rke2-server -u rke2-agent --no-pager -n 150 || true
-            echo "::endgroup::"
+          for cluster in ${CLUSTERS}; do
+            for container in $(docker ps -aq --filter "label=io.x-k8s.kind.cluster=${cluster}"); do
+              echo "::group::$(docker inspect -f '{{.Name}}' "${container}") journal"
+              docker exec "${container}" journalctl -u rke2-server -u rke2-agent -u k3s -u k3s-agent \
+                --no-pager -n 150 || true
+              echo "::endgroup::"
+            done
           done
           df -h /
           free -m
 
-      # keepResources leaves the cluster when the GitRepo goes, so delete it explicitly; a CAPI
+      # keepResources leaves the clusters when the GitRepo goes, so delete them explicitly; a CAPI
       # upgrade that breaks deletion fails here.
-      - name: Delete the downstream cluster
+      - name: Delete the downstream clusters
         if: ${{ !cancelled() && steps.gitrepo.outcome == 'success' }}
         run: |
           kubectl delete gitrepo capi-cluster-templates -n fleet-local --timeout=5m
-          kubectl delete "clusters.cluster.x-k8s.io/${CLUSTER}" -n default --ignore-not-found --timeout=10m
-          leftover=$(docker ps -aq --filter "label=io.x-k8s.kind.cluster=${CLUSTER}")
-          if [ -n "${leftover}" ]; then
-            docker ps -a --filter "label=io.x-k8s.kind.cluster=${CLUSTER}"
-            exit 1
-          fi
+          for cluster in ${CLUSTERS}; do
+            kubectl delete "clusters.cluster.x-k8s.io/${cluster}" -n default --ignore-not-found --timeout=10m
+            leftover=$(docker ps -aq --filter "label=io.x-k8s.kind.cluster=${cluster}")
+            if [ -n "${leftover}" ]; then
+              docker ps -a --filter "label=io.x-k8s.kind.cluster=${cluster}"
+              exit 1
+            fi
+          done

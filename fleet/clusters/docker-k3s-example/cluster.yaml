@@ -1,0 +1,40 @@
+# Docker + k3s example using docker-k3s-v136, the k3s counterpart of docker-rke2-example.
+# Nodes are Docker containers — useful for local CAPI development and testing.
+#
+# Prerequisites:
+#   - Platform-owned CAPD and k3s providers are Ready (platform/k3s-providers.yaml)
+#   - docker-k3s-v136 ClusterClass applied (clusterclasses/docker-k3s)
+#
+# The rancher-auto-import label causes Turtles to automatically register
+# this cluster with Rancher Manager once it becomes Provisioned.
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  name: docker-k3s-example
+  namespace: default
+  labels:
+    cluster-api.cattle.io/rancher-auto-import: "true"
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+        - 10.12.0.0/16
+    services:
+      cidrBlocks:
+        - 10.13.0.0/16
+    serviceDomain: cluster.local
+  topology:
+    classRef:
+      name: docker-k3s-v136
+    # renovate: datasource=github-releases depName=k3s-io/k3s versioning=regex:^v?(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\+k3s(?<build>\d+)$
+    version: v1.36.7+k3s1
+    controlPlane:
+      replicas: 1
+    workers:
+      machineDeployments:
+        - class: default-worker
+          name: md-0
+          replicas: 1
+    variables:
+      - name: dockerImage
+        value: kindest/node:v1.36.4
