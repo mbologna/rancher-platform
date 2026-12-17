@@ -333,10 +333,11 @@
       ]
     },
     {
-      "description": "Operating systems (docs/hosts.md): rancher-platform supports only the latest release of each, so an update moves the default OS and drops the previous release from supported_os, a breaking change (feat(deps)!: makes auto-release cut a major). It automerges after its age gate and CI (no manual reviews since 2026-12-10); all three come from endoflife.date, with release dates.",
+      "description": "Operating systems (docs/hosts.md): rancher-platform supports only the latest release of each, so an update moves the default OS and drops the previous release from supported_os, a breaking change (feat(deps)!: makes auto-release cut a major). It automerges after its age gate and CI (no manual reviews since 2026-12-10); SLES, SUSE Linux Micro and Ubuntu come from endoflife.date, Leap from a custom datasource, with release dates.",
       "matchDepNames": [
         "opensuse-leap",
         "sles",
+        "suse-linux-micro",
         "ubuntu"
       ],
       "commitMessagePrefix": "feat(deps)!:"
@@ -368,6 +369,13 @@
         "sles"
       ],
       "groupName": "SLES"
+    },
+    {
+      "description": "SUSE Linux Micro in one PR: supported_os",
+      "matchDepNames": [
+        "suse-linux-micro"
+      ],
+      "groupName": "SUSE Linux Micro"
     },
     {
       "description": "A Rancher minor or major in one PR: rancher_version and the minor the docs name",

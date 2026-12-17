@@ -7,11 +7,10 @@
 
 - name: Install base packages
   ansible.builtin.package:
-    name: >-
-      {{ base_packages + (base_docker_package[ansible_facts.os_family] if install_docker | bool else [])
-         + (base_longhorn_packages[ansible_facts.os_family] if base_longhorn | bool else []) }}
+    name: "{{ base_install_packages }}"
     state: present
   register: base_packages_result
+  when: base_install_packages | length > 0
 
 # On a read-only root (Leap Immutable) zypper installs into a new snapshot, which the host only
 # runs after a reboot. The packages come before the /etc changes below, which the reboot into

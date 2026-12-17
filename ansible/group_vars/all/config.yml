@@ -66,8 +66,9 @@ helm_version: "v4.3.2"
 # renovate: datasource=github-releases depName=databus23/helm-diff
 helm_diff_version: "v3.15.16"
 
-# Docker on the host is required by the CAPD (Docker) infrastructure provider.
-install_docker: true
+# Docker on the host is required by the CAPD (Docker) infrastructure provider. Off on SUSE Linux
+# Micro, which ships Podman and has no Docker repository without a registration.
+install_docker: "{{ not host_os_micro }}"
 # Install the CAPD provider and its "kind" network. Set true with install_docker: false when
 # the host already runs Docker.
 capd_enabled: "{{ install_docker }}"
@@ -98,8 +99,13 @@ registry_cache_mirrors: >-
 allow_unsupported_os: false
 
 # Leap 16 / SLE 16 enforce SELinux by default; RKE2's tarball install does not ship the
-# rke2-selinux policy. Set to "" to leave the host's SELinux mode untouched.
-selinux_mode: permissive
+# rke2-selinux policy, so hosts without rke2_selinux switch to permissive. Set to "" to leave the
+# host's SELinux mode untouched.
+selinux_mode: "{{ 'enforcing' if rke2_selinux | bool else 'permissive' }}"
+# Install the rke2-selinux policy and run RKE2 with SELinux enforcing. On by default on SUSE Linux
+# Micro, which enforces SELinux and takes the policy from Rancher's RPM repository.
+rke2_selinux: "{{ host_os_micro }}"
+host_os_micro: "{{ host_os_id | default('') is match('sl-micro ') }}"
 
 # Wipe RKE2/k3s/kind/k3d/Docker state before deploying. Destructive; use `./manage.sh reset`.
 reset: false

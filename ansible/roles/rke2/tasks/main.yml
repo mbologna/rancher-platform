@@ -71,6 +71,58 @@
     rke2_target_minor: "{{ rke2_version | regex_search('v1\\.(\\d+)\\.', '\\1') | first | int }}"
   when: rke2_installed | length > 0
 
+# SELinux enforcing (rke2_selinux, the default on SUSE Linux Micro): the policy comes from Rancher's
+# RPM repository and installs in a new snapshot, which the host boots into before RKE2 starts. The
+# repository and its key are added inside that snapshot too, since the root is read-only.
+- name: Install the rke2-selinux policy
+  when: rke2_selinux | bool
+  block:
+    - name: Read the installed packages
+      ansible.builtin.package_facts:
+        manager: rpm
+
+    - name: Note whether rke2-selinux is missing
+      ansible.builtin.set_fact:
+        rke2_selinux_missing: "{{ 'rke2-selinux' not in ansible_facts.packages }}"
+
+    # transactional-update keeps the snapshot and returns 0 even when the command fails, so the
+    # result is checked after the reboot.
+    - name: Install rke2-selinux in a new snapshot
+      ansible.builtin.command: >-
+        transactional-update --non-interactive run sh -c
+        'rpm --import {{ rke2_selinux_repo_key }}
+        && { zypper --non-interactive lr rancher-rke2-common >/dev/null 2>&1
+        || zypper --non-interactive addrepo --refresh {{ rke2_selinux_repo }} rancher-rke2-common; }
+        && zypper --non-interactive install rke2-selinux'
+      changed_when: true
+      when: rke2_selinux_missing
+
+    - name: Reboot into the snapshot with rke2-selinux
+      ansible.builtin.reboot:
+      when: rke2_selinux_missing
+
+    - name: Read the installed packages after the reboot
+      ansible.builtin.package_facts:
+        manager: rpm
+      when: rke2_selinux_missing
+
+    - name: Check that rke2-selinux is installed
+      ansible.builtin.assert:
+        that: "'rke2-selinux' in ansible_facts.packages"
+        fail_msg: >-
+          rke2-selinux did not install; /var/log/transactional-update.log on the host has zypper's
+          output.
+        quiet: true
+      when: rke2_selinux_missing
+
+    # RKE2's install script labels its files only when the policy is already there.
+    - name: Label RKE2 files installed before the policy
+      ansible.builtin.shell: >-
+        restorecon -R -i {{ rke2_install_prefix }}/bin/rke2* {{ rke2_install_prefix }}/lib/systemd/system/rke2*
+        /var/lib/rancher/rke2
+      changed_when: true
+      when: rke2_selinux_missing
+
 - name: Install RKE2 {{ rke2_version }}
   when: rke2_version not in rke2_installed
   block:

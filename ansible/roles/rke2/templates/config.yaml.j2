@@ -4,6 +4,9 @@ write-kubeconfig-mode: "0600"
 token: {{ rke2_token | to_json }}
 {% endif %}
 ingress-controller: traefik
+{% if rke2_selinux | bool %}
+selinux: true
+{% endif %}
 tls-san:
   - {{ rancher_hostname }}
   - {{ ansible_host }}

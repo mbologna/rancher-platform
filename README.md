@@ -96,9 +96,9 @@ on every pull request that changes it and on Rancher's nightly build every Monda
 Run the commands from the repository root unless noted. All of them are safe to re-run.
 
 1. Get a Linux host you can SSH into as root or with passwordless sudo: openSUSE Leap 16.1
-   (standard or Immutable mode), SLES 16.1 or Ubuntu 26.04, with 4 vCPUs, 16 GB RAM, 100 GB
-   disk and ports 80 and 443 reachable from your browser. Use one of three options, described in
-   [docs/hosts.md](docs/hosts.md):
+   (standard or Immutable mode), SLES 16.1, SUSE Linux Micro 6.2 or Ubuntu 26.04, with 4 vCPUs,
+   16 GB RAM, 100 GB disk and ports 80 and 443 reachable from your browser. Use one of three
+   options, described in [docs/hosts.md](docs/hosts.md):
 
    ```bash
    # A host you have: set ansible_host
