@@ -153,6 +153,10 @@ reset: false
 capi_providers_enabled: true
 capi_providers_values_file: "{{ playbook_dir }}/../fleet/platform/providers-values.yaml"
 capi_providers_values_url: ""
+# The k3s bootstrap and control plane providers, applied from fleet/platform/k3s-providers.yaml
+# because the chart does not offer them. false leaves installed ones in place.
+capi_providers_k3s_enabled: true
+capi_providers_k3s_file: "{{ playbook_dir }}/../fleet/platform/k3s-providers.yaml"
 # Region written to CAPA's credentials profile.
 capa_aws_region: eu-west-1
 

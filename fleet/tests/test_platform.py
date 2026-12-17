@@ -127,7 +127,7 @@ class PlatformTests(unittest.TestCase):
         # are split from minors, which stay off with majors, so a patch of the pinned line still shows.
         ccm = "registry.k8s.io/provider-aws/cloud-controller-manager"
         rke2 = groups["RKE2 and kind"]
-        self.assertEqual(rke2["matchDepNames"], ["rancher/rke2", "kindest/node"])
+        self.assertEqual(rke2["matchDepNames"], ["rancher/rke2", "k3s-io/k3s", "kindest/node"])
         self.assertTrue(rke2["automerge"])
         ccm_rules = [rule for rule in rules if rule.get("matchDepNames") == [ccm]]
         self.assertEqual(len(ccm_rules), 1)

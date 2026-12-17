@@ -351,7 +351,10 @@ for path, resource in resources:
                             fail(f"{path.relative_to(ROOT)}: overlapping pod/service networks")
                     networks.append(network)
             if class_ref["name"].endswith("-v136"):
-                if not re.fullmatch(r"v1\.36\.\d+\+rke2r\d+", topology.get("version", "")):
+                if "-k3s-" in class_ref["name"]:
+                    if not re.fullmatch(r"v1\.36\.\d+\+k3s\d+", topology.get("version", "")):
+                        fail(f"{path.relative_to(ROOT)}: v136 k3s class requires k3s v1.36")
+                elif not re.fullmatch(r"v1\.36\.\d+\+rke2r\d+", topology.get("version", "")):
                     fail(f"{path.relative_to(ROOT)}: v136 class requires RKE2 v1.36")
                 if metadata.get("labels", {}).get("infrastructure") == "aws":
                     labels = metadata.get("labels", {})
@@ -503,8 +506,33 @@ if (
     or core_secret.get("stringData", {}).get("CLUSTER_TOPOLOGY") != "true"
 ):
     fail("platform: core config Secret must enable ClusterTopology and match chart values")
-if any(resource["kind"] == "CAPIProvider" for _, resource in resources):
+# The k3s providers are not in the chart; the Ansible role applies platform/k3s-providers.yaml.
+K3S_PROVIDERS = ROOT / "platform/k3s-providers.yaml"
+if any(
+    resource["kind"] == "CAPIProvider" and path != K3S_PROVIDERS for path, resource in resources
+):
     fail("Fleet must not own CAPIProvider resources; configure the platform chart")
+k3s_providers = {
+    resource.get("spec", {}).get("type"): resource.get("spec", {})
+    for path, resource in resources
+    if path == K3S_PROVIDERS and resource["kind"] == "CAPIProvider"
+}
+if set(k3s_providers) != {"bootstrap", "controlPlane"}:
+    fail("platform/k3s-providers.yaml: expected one bootstrap and one controlPlane CAPIProvider")
+for provider_type, components in (("bootstrap", "bootstrap"), ("controlPlane", "control-plane")):
+    spec = k3s_providers.get(provider_type, {})
+    version = spec.get("version", "")
+    if spec.get("name") != "k3s" or spec.get("enableAutomaticUpdate") is not False:
+        fail(f"platform/k3s-providers.yaml: {provider_type} must be k3s without automatic updates")
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", version):
+        fail(f"platform/k3s-providers.yaml: {provider_type} requires an explicit stable release")
+    expected_url = (
+        f"https://github.com/k3s-io/cluster-api-k3s/releases/{version}/{components}-components.yaml"
+    )
+    if spec.get("fetchConfig", {}).get("url") != expected_url:
+        fail(f"platform/k3s-providers.yaml: {provider_type} URL must be {expected_url}")
+if len({spec.get("version") for spec in k3s_providers.values()}) > 1:
+    fail("platform/k3s-providers.yaml: k3s bootstrap and control-plane versions differ")
 
 if args.schemas and not errors:
     from schema_validation import validate_schemas

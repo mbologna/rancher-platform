@@ -11,6 +11,7 @@ was the separate rancher-fleet-clusters repository, now archived with its histor
 | Example | Class | Infrastructure | Nodes |
 |---|---|---|---|
 | [`docker-rke2-example`](clusters/docker-rke2-example/cluster.yaml) | `docker-rke2-v136` | Docker containers on the management host (development only) | 1 control plane, 1 worker |
+| [`docker-k3s-example`](clusters/docker-k3s-example/cluster.yaml) | `docker-k3s-v136` | Docker containers on the management host (development only) | 1 control plane, 1 worker |
 | [`aws-rke2-example`](clusters/aws-rke2-example/cluster.yaml) | `aws-rke2-v136` | EC2 with an internal NLB | 1 control plane, 2 workers |
 | [`aws-eks-example`](clusters/aws-eks-example/cluster.yaml) | none | EKS with a managed node group | managed |
 
@@ -26,11 +27,14 @@ storage. Delete the examples you do not want from your fork first.
 | Rancher Turtles | [`turtles-values.yaml`](platform/turtles-values.yaml) `chart-version` | the Rancher release |
 | CAPI core | [`turtles-values.yaml`](platform/turtles-values.yaml) | the Turtles catalogue |
 | Docker (CAPD), AWS (CAPA) and RKE2 (CAPRKE2) providers | [`providers-values.yaml`](platform/providers-values.yaml) | the Turtles catalogue |
+| k3s bootstrap and control plane providers v0.5.1 | [`k3s-providers.yaml`](platform/k3s-providers.yaml) | Renovate |
 | Workload RKE2 v1.36.7+rke2r1 | the cluster manifests | Renovate, patches |
+| Workload k3s v1.36.7+k3s1 | [`docker-k3s-example`](clusters/docker-k3s-example/cluster.yaml) | Renovate, patches |
 | AWS cloud controller manager v1.36.1 | [`aws-ccm-v136.yaml`](clusterclasses/aws-rke2/aws-ccm-v136.yaml) | Renovate, patches automerge |
 | Docker node image kindest/node:v1.36.4 | [`docker-rke2-example`](clusters/docker-rke2-example/cluster.yaml) | Renovate, patches |
 
-Rancher is the only provider stack version chosen by hand or by Renovate, and it has one pin:
+Apart from the k3s providers, which the catalogue does not list, Rancher is the only provider
+stack version chosen by hand or by Renovate, and it has one pin:
 `rancher_version` in the Ansible [`config.yml`](../ansible/group_vars/all/config.yml), the
 release that `deploy` installs and that release tags record. Each Rancher release bundles one
 Turtles release (`turtlesVersion` in its `build.yaml`), and each Turtles release has a
@@ -48,7 +52,8 @@ Set `GITHUB_TOKEN` to read GitHub with your rate limit instead of the anonymous 
 resources use the `v1beta2` API.
 
 Live-tested on 17 October 2026: the Docker and AWS RKE2 examples reached `Available` and were
-imported into Rancher. The EKS example has not been live-tested.
+imported into Rancher. On 17 December 2026 the Docker k3s example did the same, and a pod ran
+on it. The EKS example has not been live-tested.
 
 ## Quick start
 
@@ -149,8 +154,14 @@ Nodes take their hostnames from IMDSv2 and run the AWS cloud controller manager,
 ClusterResourceSet installs on clusters labelled `ccm: aws-v136` and `ccm-version: "1.36"`. The
 legacy `ccm: aws` label selects the old apply-once payload.
 
-Docker RKE2 (`docker-rke2-v136`) takes one variable, `dockerImage`, the `kindest/node` image.
-CAPD needs a Docker network called `kind` that pods can reach; the Ansible deploy creates it.
+Docker RKE2 (`docker-rke2-v136`) and Docker k3s (`docker-k3s-v136`) take one variable,
+`dockerImage`, the `kindest/node` image. CAPD needs a Docker network called `kind` that pods
+can reach; the Ansible deploy creates it. On a multi-node management cluster only the first
+server reaches it ([#188](https://github.com/mbologna/rancher-platform/issues/188)).
+
+Docker k3s uses the k3s providers from [k3s-io/cluster-api-k3s][k3s-provider]. They implement
+the `v1beta1` provider contract, which core CAPI supports until v1.16 (April 2027). Clusters run
+with `cloud-provider=external`; CAPD sets each node's provider ID.
 
 The EKS example uses `AWSManagedControlPlane` and `AWSManagedMachinePool` directly. Its
 Kubernetes version is independent of the RKE2 examples.
@@ -165,6 +176,7 @@ second `rancher-turtles` release.
 | [`platform/turtles-values.yaml`](platform/turtles-values.yaml) | `rancher-turtles` chart: core CAPI version and config Secret |
 | [`platform/providers-values.yaml`](platform/providers-values.yaml) | `rancher-turtles-providers` chart: CAPA, CAPD and both CAPRKE2 providers |
 | [`platform/core-config.yaml`](platform/core-config.yaml) | Secret enabling core CAPI's `ClusterTopology` feature |
+| [`platform/k3s-providers.yaml`](platform/k3s-providers.yaml) | `CAPIProvider` resources for the k3s bootstrap and control plane providers; apply with `kubectl` |
 
 Use the charts from the Turtles tag in `turtles-values.yaml` or the matching Rancher-packaged
 chart. Apply `core-config.yaml` in `cattle-capi-system` before the core provider reconciles.
@@ -179,7 +191,7 @@ accepts both.
 clusterclasses/   ClusterClasses and the AWS CCM ClusterResourceSets (Fleet bundles)
 identities/       AWS cluster identity (Fleet bundle)
 clusters/         example clusters (Fleet bundles)
-platform/         provider chart values; applied by the platform, never by Fleet
+platform/         provider chart values and the k3s providers; applied by the platform, never by Fleet
 scripts/          validate-repo.py, check-platform.py, sync-providers.py and schema helpers
 tests/            unit tests for the scripts
 docs/             migration guide
@@ -210,12 +222,12 @@ GitHub Actions runs three workflows:
 - **Fleet platform check** builds a disposable management cluster on the runner with this
   repository's Ansible, installs this branch's `providers-values.yaml` and runs
   `check-platform.py`. It then registers `gitrepo.yaml`, pointed at the commit under test and
-  narrowed to the Docker class and example, waits for CAPI to provision
-  `docker-rke2-example`, for Turtles to import it into Rancher and for a pod to run on it,
-  and deletes the cluster. It deploys the Ansible `rancher_version`, which the `platform/` pins
+  narrowed to the Docker classes and examples, waits for CAPI to provision
+  `docker-rke2-example` and `docker-k3s-example`, for Turtles to import them into Rancher and
+  for a pod to run on each, and deletes the clusters. It deploys the Ansible `rancher_version`, which the `platform/` pins
   follow.
   Its `platform` job is a required check: it runs when a pull request changes `platform/`,
-  the Docker class or example, `gitrepo.yaml`, the check, the `capi_providers` role or the
+  the Docker classes or examples, `gitrepo.yaml`, the check, the `capi_providers` role or the
   workflow, and is skipped
   (which passes) otherwise. CAPA gets dummy credentials, so it creates no AWS resources.
   The weekly run also fails if the pins drift from the Turtles catalogue.
@@ -242,3 +254,4 @@ migration.
 [catalog]: https://github.com/rancher/turtles/blob/main/internal/controllers/clusterctl/config-prime.yaml
 [uv]: https://docs.astral.sh/uv/
 [yq]: https://github.com/mikefarah/yq
+[k3s-provider]: https://github.com/k3s-io/cluster-api-k3s

@@ -22,7 +22,6 @@ going.
 
 - [#142](https://github.com/mbologna/rancher-platform/issues/142) Add providers and
   ClusterClasses for Azure, GCP, vSphere and Harvester.
-- [#143](https://github.com/mbologna/rancher-platform/issues/143) Add a k3s ClusterClass.
 - [#144](https://github.com/mbologna/rancher-platform/issues/144) Test a workload cluster upgrade
   through its ClusterClass.
 - [#145](https://github.com/mbologna/rancher-platform/issues/145) Live-test the EKS example

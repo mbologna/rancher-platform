@@ -1,0 +1,41 @@
+# The k3s bootstrap and control plane providers (k3s-io/cluster-api-k3s). The Turtles providers
+# chart has none, so the Ansible capi_providers role applies these CAPIProviders next to it.
+# Renovate moves each version together with the release in its URL.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k3s-bootstrap-system
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k3s-control-plane-system
+---
+apiVersion: turtles-capi.cattle.io/v1alpha1
+kind: CAPIProvider
+metadata:
+  name: k3s-bootstrap
+  namespace: k3s-bootstrap-system
+spec:
+  name: k3s
+  type: bootstrap
+  # renovate: datasource=github-releases depName=k3s-io/cluster-api-k3s
+  version: v0.5.1
+  enableAutomaticUpdate: false
+  fetchConfig:
+    url: https://github.com/k3s-io/cluster-api-k3s/releases/v0.5.1/bootstrap-components.yaml
+---
+apiVersion: turtles-capi.cattle.io/v1alpha1
+kind: CAPIProvider
+metadata:
+  name: k3s-control-plane
+  namespace: k3s-control-plane-system
+spec:
+  name: k3s
+  type: controlPlane
+  # renovate: datasource=github-releases depName=k3s-io/cluster-api-k3s
+  version: v0.5.1
+  enableAutomaticUpdate: false
+  fetchConfig:
+    url: https://github.com/k3s-io/cluster-api-k3s/releases/v0.5.1/control-plane-components.yaml

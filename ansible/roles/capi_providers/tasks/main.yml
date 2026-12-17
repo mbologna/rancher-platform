@@ -120,6 +120,12 @@
             AWS_B64ENCODED_CREDENTIALS: null
             AWS_REGION: "{{ capa_aws_region }}"
 
+# The chart has no k3s providers; their CAPIProviders are manifests in fleet/platform.
+- name: Install the k3s providers
+  kubernetes.core.k8s:
+    definition: "{{ lookup('ansible.builtin.file', capi_providers_k3s_file) | ansible.builtin.from_yaml_all | list }}"
+  when: capi_providers_k3s_enabled | bool
+
 - name: Wait for every CAPI provider to be ready
   kubernetes.core.k8s_info:
     api_version: "{{ capi_providers_api }}"

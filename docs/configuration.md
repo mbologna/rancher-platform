@@ -93,6 +93,8 @@ an optional `agents` group adds workers. See [multi-node.md](multi-node.md).
 | `capi_providers_enabled` | `true` | Install CAPRKE2, CAPD and, when the AWS keys are set, CAPA with the `rancher-turtles-providers` chart. `false` stops `deploy` managing them and leaves an installed release in place. |
 | `capi_providers_values_file` | `{{ playbook_dir }}/../fleet/platform/providers-values.yaml` | Provider values copied from the checkout. |
 | `capi_providers_values_url` | `""` | URL of another values file to download instead. |
+| `capi_providers_k3s_enabled` | `true` | Apply the k3s bootstrap and control plane providers, which the chart does not offer. `false` leaves installed ones in place. |
+| `capi_providers_k3s_file` | `{{ playbook_dir }}/../fleet/platform/k3s-providers.yaml` | Their `CAPIProvider` manifests. |
 | `capa_aws_region` | `eu-west-1` | Region written to CAPA's credentials profile. |
 
 ## Kubeconfig and paths
