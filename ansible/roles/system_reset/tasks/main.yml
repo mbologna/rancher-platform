@@ -20,13 +20,27 @@
     executable: /bin/bash
   changed_when: true
 
+# RKE2's script guesses its install root, and picks /opt/rke2 where /usr/local is a mount point
+# (SUSE Linux Micro); each script gets the root it was installed in.
 - name: Run uninstall scripts for RKE2 and K3s
   ansible.builtin.shell: |
     for s in /usr/local/bin/rke2-uninstall.sh /usr/bin/rke2-uninstall.sh /opt/rke2/bin/rke2-uninstall.sh \
              /usr/local/bin/k3s-uninstall.sh /usr/local/bin/k3s-agent-uninstall.sh; do
-      [ -x "$s" ] && "$s" || true
+      [ -x "$s" ] && INSTALL_RKE2_ROOT="${s%/bin/*}" "$s" || true
     done
   changed_when: true
+
+# On a transactional root the script removes rke2-selinux and its module in a new snapshot. Boot
+# into it, so the deploy finds the policy missing and installs it again instead of losing it at
+# the next reboot.
+- name: Check for a pending snapshot
+  ansible.builtin.stat:
+    path: /run/reboot-needed
+  register: system_reset_reboot_needed
+
+- name: Boot into the snapshot the uninstall created
+  ansible.builtin.reboot:
+  when: system_reset_reboot_needed.stat.exists
 
 # The CLIs may be missing or on another PATH, so also remove the node containers by label,
 # along with the rke2 node containers of downstream clusters and the registry caches.
