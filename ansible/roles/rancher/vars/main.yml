@@ -32,7 +32,8 @@ rancher_values_image: >-
      | combine({'pullPolicy': 'Always'} if rancher_image_moving else {}) }}
 rancher_values_base:
   hostname: "{{ rancher_hostname }}"
-  replicas: 1
+  # One replica per server, up to three (Rancher's HA layout); one on a single host.
+  replicas: "{{ [groups['servers'] | length, 3] | min }}"
   bootstrapPassword: "{{ rancher_bootstrap_password }}"
   ingress:
     # Explicit, so an Ingress created for ingress-nginx by an older version moves to Traefik.

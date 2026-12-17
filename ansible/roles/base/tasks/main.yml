@@ -65,7 +65,7 @@
     name: docker
     state: started
     enabled: true
-  when: install_docker | bool
+  when: base_docker | bool
 
 - name: Create a Python virtualenv for the Kubernetes modules
   ansible.builtin.pip:
@@ -83,7 +83,7 @@
   vars:
     ansible_python_interpreter: "{{ k8s_python }}"
   register: base_kind_network
-  when: capd_enabled | bool
+  when: base_capd | bool
 
 - name: Create the Docker network for CAPD
   community.docker.docker_network:
@@ -93,7 +93,7 @@
   vars:
     ansible_python_interpreter: "{{ k8s_python }}"
   when:
-    - capd_enabled | bool
+    - base_capd | bool
     - not base_kind_network.exists or base_kind_network.network.Containers | length == 0
 
 - name: Create the dev directory

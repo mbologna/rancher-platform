@@ -6,7 +6,7 @@ base_packages_default:
   [curl, git, jq, tar, "{{ 'python3-venv' if ansible_facts.os_family == 'Debian' else 'python3' }}"]
 # Everything the deploy installs: the base packages, Docker and Longhorn's.
 base_install_packages: >-
-  {{ base_packages + (base_docker_package[ansible_facts.os_family] if install_docker | bool else [])
+  {{ base_packages + (base_docker_package[ansible_facts.os_family] if base_docker | bool else [])
      + (base_longhorn_packages[ansible_facts.os_family] if base_longhorn | bool else []) }}
 
 # A read-only root, as on Leap Immutable, where packages install through transactional-update.
@@ -19,6 +19,10 @@ base_longhorn_packages:
   Suse: [open-iscsi, nfs-client]
   Debian: [open-iscsi, nfs-common]
 base_longhorn: "{{ 'longhorn' in helm_charts | map(attribute='name', default='') }}"
+
+# Docker serves kind, CAPD and the registry cache, which all run on the first server.
+base_docker: "{{ install_docker | bool and inventory_hostname == rke2_first_server }}"
+base_capd: "{{ capd_enabled | bool and inventory_hostname == rke2_first_server }}"
 
 base_docker_package:
   Suse: [docker]

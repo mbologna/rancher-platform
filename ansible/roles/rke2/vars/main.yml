@@ -1,4 +1,10 @@
 ---
+rke2_service: rke2-{{ rke2_node_type }}
+rke2_manifests_dir: /var/lib/rancher/rke2/server/manifests
+# Every name and address clients use for the API server certificate.
+rke2_tls_san: >-
+  {{ ([rancher_hostname] + ([rancher_vip] if rancher_vip | length > 0 else [])
+      + groups['servers'] | map('extract', hostvars, 'ansible_host') | select('defined') | list) | unique }}
 # Rancher's RPM repository of RKE2's SELinux policy for SUSE Linux Micro (the one RKE2's install
 # script uses on SL Micro).
 rke2_selinux_repo: https://rpm.rancher.io/rke2/stable/common/slemicro/noarch

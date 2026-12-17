@@ -16,6 +16,9 @@ back Rancher, Fleet and everything on the Rancher cluster. The kind clusters kee
 reconnect; Fleet then redeploys the apps it had at snapshot time, but other workloads inside
 them are not restored.
 
+On a [multi-node](multi-node.md#snapshots-restore-and-upgrades) cluster these commands run on the
+first server, and `restore` rebuilds the other servers' etcd members from it.
+
 ## Restore on a rebuilt host
 
 The S3 copies outlive the host. RKE2 restores a snapshot only with the token of the cluster that

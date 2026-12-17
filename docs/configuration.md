@@ -10,7 +10,7 @@ host in the inventory, or for one run with `-e`. `<ip>` below is the host's addr
 | Variable | Default | Purpose |
 |---|---|---|
 | `rancher_hostname` | `rancher_host_address` if a DNS name, else `rancher.<ip>.sslip.io` | Name Rancher answers on. Changing it on a running host moves Rancher, the kubeconfig and the downstream agents to the new name. |
-| `rancher_host_address` | `ansible_host`, else the inventory name | Address `rancher_hostname` is derived from. |
+| `rancher_host_address` | `rancher_vip`, else the first server's `ansible_host`, else its inventory name | Address `rancher_hostname` is derived from. |
 | `rancher_tls_source` | `rancher` | `rancher` (self-signed) or `letsEncrypt`; the latter needs `rancher_letsencrypt_email`, public DNS and port 80 open to the internet. |
 | `rancher_letsencrypt_email` | `""` | Let's Encrypt account email. |
 | `rancher_letsencrypt_environment` | `production` | `production` or `staging` (untrusted certificates, looser rate limits). |
@@ -34,12 +34,22 @@ host in the inventory, or for one run with `-e`. `<ip>` below is the host's addr
 | `rke2_etcd_s3_endpoint` | `s3.amazonaws.com` | S3 endpoint. |
 | `rke2_etcd_s3_insecure` | `false` | Reach the endpoint over plain HTTP, as a local MinIO may need. |
 
+## Multi-node
+
+The inventory's `servers` group lists the RKE2 servers, the first of which bootstraps the cluster;
+an optional `agents` group adds workers. See [multi-node.md](multi-node.md).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `rancher_vip` | `""` | Free address in the servers' subnet that kube-vip holds for the API, the join port and the ingress. Set it in `config.yml` or with `-e`; inventory group variables rank below `config.yml`. |
+| `rancher_vip_interface` | the first server's default-route interface | Interface kube-vip announces the address on. |
+
 ## Host
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `allow_unsupported_os` | `false` | Deploy on an operating system outside the tested list in [hosts.md](hosts.md) instead of stopping before any change. |
-| `install_docker` | `true`, `false` on SUSE Linux Micro | Install Docker on the host. kind clusters, RKE2 node containers, the image cache and CAPD need Docker. |
+| `install_docker` | `true`, `false` on SUSE Linux Micro | Install Docker on the first server. kind clusters, RKE2 node containers, the image cache and CAPD need Docker. |
 | `capd_enabled` | `{{ install_docker }}` | Install the CAPD provider (with `capi_providers_enabled`) and create its Docker network `kind`. Set `true` with `install_docker: false` when the host already runs Docker. |
 | `selinux_mode` | `enforcing` with `rke2_selinux`, else `permissive` | SELinux mode to set; `""` leaves SELinux alone. Leap 16 and SLE 16 enforce SELinux, and RKE2's tarball install does not ship the rke2-selinux policy. |
 | `rke2_selinux` | `true` on SUSE Linux Micro, else `false` | Install Rancher's rke2-selinux policy for SL Micro and run RKE2 with SELinux enforcing. See [hosts.md](hosts.md). |
@@ -51,7 +61,7 @@ host in the inventory, or for one run with `-e`. `<ip>` below is the host's addr
 |---|---|---|
 | `registry_cache_enabled` | `false` | Run a pull-through cache on the host for RKE2 and the downstream clusters. |
 | `registry_cache_upstreams` | docker.io, ghcr.io, quay.io and registry.k8s.io on ports 5001-5004 | Registries to cache, as `{registry, url, port}`. |
-| `registry_cache_address` | the host's default IPv4 address | Address the caches listen on; RKE2 and the kind nodes must reach it. |
+| `registry_cache_address` | the first server's default IPv4 address | Address the caches listen on; RKE2 and the kind nodes must reach it. |
 | `registry_cache_mirrors` | derived | Registry name to mirror URL, empty when the cache is off. |
 
 ## Downstream clusters
@@ -108,6 +118,7 @@ Renovate keeps these current; the values are in `config.yml`.
 | Variable | Pins |
 |---|---|
 | `rke2_version` | RKE2 on the host, and the default of rke2 downstream clusters |
+| `kube_vip_version` | kube-vip, with `rancher_vip` |
 | `cert_manager_version` | cert-manager |
 | `rancher_version` | Rancher chart |
 | `rancher_ai_agent_version`, `rancher_ai_ui_version` | Rancher AI agent (upstream release; the role installs SUSE's chart package of it for the Rancher minor) and UI extension |
@@ -136,5 +147,5 @@ Set these in `secrets.yml`. Encrypt the file with `ansible-vault` if it holds cl
 | `capa_aws_access_key_id`, `capa_aws_secret_access_key` | AWS keys for CAPA, stored as the `capa-credentials` and `cluster-identity` Secrets; setting them enables the AWS provider. |
 | `registry_cache_dockerhub_username`, `registry_cache_dockerhub_password` | Docker Hub account for the image cache; an access token works as the password. |
 | `rke2_etcd_s3_access_key`, `rke2_etcd_s3_secret_key` | S3 keys for etcd snapshot uploads. |
-| `rke2_token` | The RKE2 cluster token, which a rebuilt host needs to restore the old cluster's snapshots ([Snapshots and restore](snapshots.md#restore-on-a-rebuilt-host)). |
+| `rke2_token` | The RKE2 cluster token, which a rebuilt host needs to restore the old cluster's snapshots ([Snapshots and restore](snapshots.md#restore-on-a-rebuilt-host)). Unset, the other nodes of a [multi-node](multi-node.md) cluster read it from the first server. |
 | `harbor_admin_password` | Harbor `admin` password for `helm_charts_harbor`. Defaults to `rancher_bootstrap_password`. |

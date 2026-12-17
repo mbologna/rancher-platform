@@ -2,17 +2,26 @@
 # Restores RKE2 (and with it Rancher) from an etcd snapshot: a local one when it exists, else one in
 # the S3 bucket (rke2_etcd_s3_bucket). kind clusters keep running and reconnect; their own workloads
 # are not part of the snapshot.
-- name: Find on the host snapshot {{ etcd_snapshot_name }}
+#
+# Runs on every server (main.yml). With more than one, it follows RKE2's procedure: stop every
+# server, reset etcd from the snapshot on the first, start it, then remove the old database on the
+# others and start them one at a time so they join the restored cluster. The snapshot must be on the
+# first server or in S3.
+- name: Find on the first server snapshot {{ etcd_snapshot_name }}
   ansible.builtin.find:
     paths: "{{ rke2_snapshot_dir }}"
     patterns: ["{{ etcd_snapshot_name }}", "{{ etcd_snapshot_name }}-*"]
   register: etcd_restore_found
+  delegate_to: "{{ rke2_first_server }}"
+  run_once: true
 
 # Lists the local snapshots and the bucket's, reading S3 itself, so it also works on a rebuilt host.
 - name: List the snapshots in S3
   ansible.builtin.command: "{{ rke2_bin }} etcd-snapshot list"
   register: etcd_restore_s3_list
   changed_when: false
+  delegate_to: "{{ rke2_first_server }}"
+  run_once: true
   when:
     - etcd_restore_found.files | length == 0
     - rke2_etcd_s3_bucket | length > 0
@@ -25,15 +34,17 @@
       set field = line.split() %}{% if field | length >= 4 and field[1].startswith('s3://')
       and (field[0] == etcd_snapshot_name or field[0].startswith(etcd_snapshot_name ~ '-')) %}{%
       set _ = matches.append({'name': field[0], 'created': field[3]}) %}{% endif %}{% endfor %}{{ matches }}
+  run_once: true
 
 - name: Check that the snapshot exists
   ansible.builtin.assert:
     that: etcd_restore_found.files | length > 0 or etcd_restore_s3_matches | length > 0
     fail_msg: >-
-      No snapshot named {{ etcd_snapshot_name }} in {{ rke2_snapshot_dir }}{{
+      No snapshot named {{ etcd_snapshot_name }} in {{ rke2_snapshot_dir }} on {{ rke2_first_server }}{{
       ' or in S3 bucket ' ~ rke2_etcd_s3_bucket if rke2_etcd_s3_bucket | length > 0 else '' }};
       ./manage.sh snapshots lists them.
     quiet: true
+  run_once: true
 
 # RKE2 fetches a snapshot from S3 when its config has the bucket, unless told not to: a local
 # restore passes --etcd-s3=false and the file's path, an S3 one only the snapshot's name.
@@ -45,23 +56,76 @@
          if etcd_restore_found.files | length > 0
          else '--cluster-reset-restore-path='
          ~ (etcd_restore_s3_matches | sort(attribute='created') | last).name }}
+  run_once: true
 
-- name: Stop RKE2
+- name: Stop RKE2 on every server
   ansible.builtin.systemd_service:
     name: rke2-server
     state: stopped
 
-- name: Restore etcd with {{ etcd_restore_args }}
-  ansible.builtin.command: "{{ rke2_bin }} server --cluster-reset {{ etcd_restore_args }}"
+# Stopping the service leaves its containers running (KillMode=process). A kube-vip left on any
+# server would hold the VIP for the old cluster, and other servers would join through it.
+- name: Stop the RKE2 containers on every server
+  ansible.builtin.command: "{{ rke2_install_prefix }}/bin/rke2-killall.sh"
   changed_when: true
 
-- name: Start RKE2
+- name: Restore etcd on the first server with {{ etcd_restore_args }}
+  ansible.builtin.command: "{{ rke2_bin }} server --cluster-reset {{ etcd_restore_args }}"
+  changed_when: true
+  when: inventory_hostname == rke2_first_server
+
+- name: Start RKE2 on the first server
   ansible.builtin.systemd_service:
     name: rke2-server
     state: started
+  when: inventory_hostname == rke2_first_server
 
-- name: Wait for the node to be Ready
-  ansible.builtin.command: "{{ kubectl_bin }} wait nodes --all --for=condition=Ready --timeout=30s"
+- name: Wait for the first server to be Ready
+  ansible.builtin.command: >-
+    {{ kubectl_bin }} wait node/{{ hostvars[rke2_first_server].ansible_facts.nodename }}
+    --for=condition=Ready --timeout=30s
+  register: etcd_restore_first_ready
+  until: etcd_restore_first_ready.rc == 0
+  retries: 30
+  delay: 10
+  changed_when: false
+  when: inventory_hostname == rke2_first_server
+
+# The other servers' etcd members belong to the cluster before the restore; without their database
+# they join the restored one as new members.
+- name: Remove the old etcd database on the other servers
+  ansible.builtin.file:
+    path: /var/lib/rancher/rke2/server/db
+    state: absent
+  when: inventory_hostname != rke2_first_server
+
+# kube-vip on the first server takes the VIP once the lease of the restored cluster, held by
+# whichever server had it at snapshot time, expires.
+- name: Wait for the join address of the restored cluster
+  ansible.builtin.wait_for:
+    host: "{{ rke2_join_address }}"
+    port: 9345
+    timeout: 300
+  when: inventory_hostname != rke2_first_server
+
+# A failed first attempt leaves systemd retrying the unit; starting it again waits for that.
+- name: Start RKE2 on the other servers, one at a time
+  ansible.builtin.systemd_service:
+    name: rke2-server
+    state: started
+  register: etcd_restore_join
+  until: etcd_restore_join is succeeded
+  retries: 3
+  delay: 15
+  throttle: 1
+  when: inventory_hostname != rke2_first_server
+
+- name: Wait for every server to be Ready
+  ansible.builtin.command: >-
+    {{ kubectl_bin }} wait node/{{ ansible_facts.nodename }} --for=condition=Ready --timeout=30s
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig }}"
+  delegate_to: "{{ rke2_first_server }}"
   register: etcd_restore_nodes
   until: etcd_restore_nodes.rc == 0
   retries: 30
@@ -76,6 +140,7 @@
     {{ kubectl_bin }} -n kube-system rollout restart daemonset/rke2-canal &&
     {{ kubectl_bin }} -n kube-system rollout status daemonset/rke2-canal --timeout=5m
   changed_when: true
+  when: inventory_hostname == rke2_first_server
 
 - name: Restart every workload after the restore
   ansible.builtin.shell: >-
@@ -87,6 +152,7 @@
   args:
     executable: /bin/bash
   changed_when: true
+  when: inventory_hostname == rke2_first_server
 
 - name: Wait for Rancher to answer
   ansible.builtin.uri:
@@ -97,3 +163,4 @@
   until: etcd_restore_ping.content | default('') == 'pong'
   retries: 60
   delay: 10
+  when: inventory_hostname == rke2_first_server

@@ -140,6 +140,7 @@
       # above would take the next deploy's RKE2 for one installed by other means.
       environment:
         INSTALL_RKE2_METHOD: tar
+        INSTALL_RKE2_TYPE: "{{ rke2_node_type }}"
         INSTALL_RKE2_VERSION: "{{ rke2_version }}"
         INSTALL_RKE2_TAR_PREFIX: "{{ rke2_install_prefix }}"
       changed_when: true
@@ -163,13 +164,64 @@
     state: directory
     mode: "0755"
 
-- name: Write RKE2 server configuration
+# Joining nodes need the cluster's token: rke2_token when set, else the one the first server wrote.
+- name: Read the cluster token from the first server
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/rke2/server/token
+  delegate_to: "{{ rke2_first_server }}"
+  register: rke2_first_server_token
+  no_log: true
+  when:
+    - inventory_hostname != rke2_first_server
+    - rke2_token is not defined
+
+- name: Note the token to join with
+  ansible.builtin.set_fact:
+    rke2_join_token: >-
+      {{ rke2_token if rke2_token is defined
+         else rke2_first_server_token.content | b64decode | trim }}
+  no_log: true
+  when: inventory_hostname != rke2_first_server
+
+- name: Wait for the join address to answer
+  ansible.builtin.wait_for:
+    host: "{{ rke2_join_address }}"
+    port: 9345
+    timeout: 300
+  when: inventory_hostname != rke2_first_server
+
+- name: Write RKE2 configuration
   ansible.builtin.template:
     src: config.yaml.j2
     dest: /etc/rancher/rke2/config.yaml
     mode: "0600"
-  no_log: "{{ rke2_etcd_s3_secret_key is defined }}"
+  no_log: "{{ rke2_etcd_s3_secret_key is defined or inventory_hostname != rke2_first_server }}"
   notify: Restart rke2
+
+# kube-vip runs on the servers and holds rancher_vip for the API (6443), the join port (9345) and the
+# ingress (80, 443): RKE2 applies the manifests in rke2_manifests_dir.
+- name: Write the kube-vip manifest
+  when: rke2_node_type == 'server'
+  block:
+    # The mode RKE2 sets when it starts; its parent is 0700.
+    - name: Create the RKE2 manifests directory
+      ansible.builtin.file:
+        path: "{{ rke2_manifests_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Write kube-vip
+      ansible.builtin.template:
+        src: kube-vip.yaml.j2
+        dest: "{{ rke2_manifests_dir }}/rancher-platform-kube-vip.yaml"
+        mode: "0600"
+      when: rancher_vip | length > 0
+
+    - name: Remove kube-vip when there is no VIP
+      ansible.builtin.file:
+        path: "{{ rke2_manifests_dir }}/rancher-platform-kube-vip.yaml"
+        state: absent
+      when: rancher_vip | length == 0
 
 - name: Point RKE2 at the registry cache
   ansible.builtin.template:
@@ -198,7 +250,7 @@
 
 - name: Enable and start RKE2
   ansible.builtin.systemd_service:
-    name: rke2-server
+    name: "{{ rke2_service }}"
     enabled: true
     state: started
 
@@ -208,49 +260,58 @@
     dest: "{{ kubectl_bin }}"
     state: link
     force: true
+  when: rke2_node_type == 'server'
 
+# Agents have no admin kubeconfig: the first server checks them.
 - name: Wait for the node to become Ready
-  ansible.builtin.command: "{{ kubectl_bin }} wait --for=condition=Ready node --all --timeout=30s"
+  ansible.builtin.command: >-
+    {{ kubectl_bin }} wait --for=condition=Ready node/{{ ansible_facts.nodename }} --timeout=30s
+  environment:
+    KUBECONFIG: "{{ rke2_kubeconfig }}"
+  delegate_to: "{{ inventory_hostname if rke2_node_type == 'server' else rke2_first_server }}"
   register: rke2_node_ready
   until: rke2_node_ready.rc == 0
   retries: 40
   delay: 15
   changed_when: false
 
-- name: Read the RKE2 kubeconfig
-  ansible.builtin.slurp:
-    src: "{{ rke2_kubeconfig }}"
-  register: rke2_kubeconfig_content
-
-- name: Write an external kubeconfig pointing at the public hostname
-  ansible.builtin.copy:
-    content: >-
-      {{ rke2_kubeconfig_content.content | b64decode
-         | replace('https://127.0.0.1:6443', 'https://' ~ rancher_hostname ~ ':6443') }}
-    dest: "{{ rke2_kubeconfig_external }}"
-    mode: "0600"
-
-- name: Look up the SSH user's home directory
-  ansible.builtin.getent:
-    database: passwd
-    key: "{{ ansible_user | default('root') }}"
-
-- name: Install kubeconfig for the SSH user
-  vars:
-    rke2_user: "{{ ansible_user | default('root') }}"
-    rke2_user_home: "{{ ansible_facts.getent_passwd[rke2_user][4] }}"
+- name: Set up the kubeconfigs on servers
+  when: rke2_node_type == 'server'
   block:
-    - name: Create the SSH user's ~/.kube
-      ansible.builtin.file:
-        path: "{{ rke2_user_home }}/.kube"
-        state: directory
-        owner: "{{ rke2_user }}"
-        mode: "0700"
-
-    - name: Copy the kubeconfig to the SSH user's ~/.kube/config
-      ansible.builtin.copy:
+    - name: Read the RKE2 kubeconfig
+      ansible.builtin.slurp:
         src: "{{ rke2_kubeconfig }}"
-        dest: "{{ rke2_user_home }}/.kube/config"
-        remote_src: true
-        owner: "{{ rke2_user }}"
+      register: rke2_kubeconfig_content
+
+    - name: Write an external kubeconfig pointing at the public hostname
+      ansible.builtin.copy:
+        content: >-
+          {{ rke2_kubeconfig_content.content | b64decode
+             | replace('https://127.0.0.1:6443', 'https://' ~ rancher_hostname ~ ':6443') }}
+        dest: "{{ rke2_kubeconfig_external }}"
         mode: "0600"
+
+    - name: Look up the SSH user's home directory
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ ansible_user | default('root') }}"
+
+    - name: Install kubeconfig for the SSH user
+      vars:
+        rke2_user: "{{ ansible_user | default('root') }}"
+        rke2_user_home: "{{ ansible_facts.getent_passwd[rke2_user][4] }}"
+      block:
+        - name: Create the SSH user's ~/.kube
+          ansible.builtin.file:
+            path: "{{ rke2_user_home }}/.kube"
+            state: directory
+            owner: "{{ rke2_user }}"
+            mode: "0700"
+
+        - name: Copy the kubeconfig to the SSH user's ~/.kube/config
+          ansible.builtin.copy:
+            src: "{{ rke2_kubeconfig }}"
+            dest: "{{ rke2_user_home }}/.kube/config"
+            remote_src: true
+            owner: "{{ rke2_user }}"
+            mode: "0600"
