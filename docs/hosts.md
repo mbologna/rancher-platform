@@ -6,7 +6,8 @@ user with passwordless sudo. The host needs:
 - openSUSE Leap 16.1, standard or Immutable mode (both tested on 29 November 2026), SLES 16.1
   (tested on 17 December 2026 on a registered bare-metal host: the default
   `selinux_mode: permissive` covers RKE2's tarball install, and a second deploy reported no
-  changes), or Ubuntu 26.04 (CI deploys on it for every change): the latest release of each;
+  changes), SUSE Linux Micro 6.2 (tested on 17 December 2026 on a VM, with SELinux enforcing), or
+  Ubuntu 26.04 (CI deploys on it for every change): the latest release of each;
 - 4 vCPUs, 16 GB RAM and 100 GB disk, plus about 1 GB RAM per kind cluster and 2 GB per node
   of a cluster that Rancher provisions;
 - ports 80 and 443 reachable from your browser.
@@ -23,6 +24,14 @@ later runs reboot only when they install another package, such as the Longhorn o
 mode also enables `transactional-update.timer`, which applies updates daily and reboots the host
 through `rebootmgr`; RKE2 and Rancher come back after it, but run
 `systemctl disable --now transactional-update.timer` to choose when the host updates.
+
+SUSE Linux Micro 6.2 also has a read-only root. It ships curl, tar, Python, open-iscsi and the NFS
+client, but installs nothing until it is registered, so `deploy` installs no packages there and
+leaves Docker out (`install_docker: false`): kind clusters, rke2 node containers, the image cache
+and CAPD need a host with Docker. SELinux stays enforcing (`rke2_selinux: true`). The first
+`deploy` adds Rancher's RPM repository for SL Micro, installs the `rke2-selinux` policy in a new
+snapshot and reboots into it before RKE2 starts; the host must reach `rpm.rancher.io`. `reset`
+removes the policy in a snapshot and reboots into it, and the next `deploy` installs it again.
 
 ## A host you have
 
