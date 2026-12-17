@@ -153,6 +153,7 @@ inventory, or for one run with `-e`. Each page explains the settings, caveats an
 
 | Feature | What it gives you | Default |
 |---|---|---|
+| [Rancher Prime](docs/rancher-prime.md) | SUSE Rancher Prime, with Rancher's and RKE2's images from registry.rancher.com, instead of the community release. | off |
 | [Rancher AI](docs/rancher-ai.md) | Liz, the Rancher AI Assistant: agent, MCP server and UI extension; you configure the LLM in the UI. | on |
 | [Downstream clusters](docs/downstream-clusters.md) | kind clusters imported into Rancher, or RKE2 clusters that Rancher provisions on Docker containers to test custom-cluster provisioning. | off |
 | [Fleet apps](docs/fleet-apps.md) | Apps from Git repositories on every cluster, four samples, a staged rollout from dev to test clusters, and Ingresses at `http://<app>.<ip>.sslip.io`. | off |

@@ -60,10 +60,11 @@ jobs:
     timeout-minutes: 45
     env:
       REQUESTED_TAG: ${{ github.event_name == 'schedule' && 'head' || inputs.rancher_image_tag }}
+      DISTRIBUTION: community
     defaults:
       run:
         working-directory: ansible
-    steps:
+    steps: &deploy-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -102,6 +103,7 @@ jobs:
                 ansible_host: ${ip}
                 ansible_user: ${USER}
                 install_docker: false
+                rancher_distribution: ${DISTRIBUTION}
                 rancher_image_tag: "${RANCHER_IMAGE_TAG}"
                 downstream_clusters: [e2e]
                 registry_cache_enabled: true
@@ -173,7 +175,17 @@ jobs:
           curl -fsS --retry 10 --retry-delay 5 --retry-all-errors \
             "http://podinfo.${RANCHER_HOSTNAME#rancher.}" | grep -q '"hostname"'
 
+      - name: Check that Rancher runs as Prime
+        if: env.DISTRIBUTION == 'prime'
+        run: |
+          curl -fsSk "https://${RANCHER_HOSTNAME}/rancherversion" | jq -e '.RancherPrime == "true"'
+          sudo /usr/local/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml -n cattle-system \
+            get deployment rancher -o jsonpath='{.spec.template.spec.containers[0].image}' |
+            grep '^registry.rancher.com/rancher/rancher:'
+
+      # Prime's agent comes from registry.rancher.com, which the cache does not cover.
       - name: Check that the clusters pulled through the registry cache
+        if: env.DISTRIBUTION == 'community'
         run: curl -fsS "http://${HOST_IP}:5001/v2/_catalog" | grep -q rancher/rancher-agent
 
       - name: Show cluster state
@@ -185,3 +197,21 @@ jobs:
           sudo journalctl -u rke2-server --no-pager -n 100 || true
           sudo /usr/local/bin/kubectl --kubeconfig /root/.rancher-dev/kind-e2e.yaml get pods -A || true
           df -h /
+
+  # The same deploy with Rancher Prime, on pull requests only: the weekly and manual runs test
+  # development builds, which Prime does not have.
+  deploy-prime:
+    name: e2e-prime
+    needs: changes
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request'
+          && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      REQUESTED_TAG: ""
+      DISTRIBUTION: prime
+    defaults:
+      run:
+        working-directory: ansible
+    steps: *deploy-steps
