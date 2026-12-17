@@ -68,6 +68,10 @@ Tested on 17 December 2026 on three bare-metal SLES 16.1 hosts as servers, with 
 - `snapshot`, then `restore` about 4 minutes long: the cluster came back with the snapshot's state
   and all three servers Ready.
 
+The same day, three SUSE Linux Micro 6.2 VMs with a VIP: a single-server cluster grew to three
+servers on the next `deploy`, with SELinux enforcing, RKE2's processes confined
+(`container_runtime_t`, no denials) and Rancher with three replicas.
+
 Agents, and an RKE2 or Rancher upgrade rolling through several nodes, have not been tested.
 
 **Settings:** [Multi-node](configuration.md#multi-node).
