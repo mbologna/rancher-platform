@@ -30,8 +30,8 @@ going.
 
 ## Platform
 
-- [#146](https://github.com/mbologna/rancher-platform/issues/146) Helm presets for NeuVector,
-  SUSE Observability and Elemental.
+- [#146](https://github.com/mbologna/rancher-platform/issues/146) Helm presets for NeuVector and
+  SUSE Observability.
 - [#148](https://github.com/mbologna/rancher-platform/issues/148) More Fleet sample apps for
   multi-cluster rollouts.
 

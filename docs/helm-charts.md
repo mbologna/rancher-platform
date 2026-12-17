@@ -1,7 +1,8 @@
 # Helm charts
 
 `helm_charts` installs charts on the Rancher cluster, in list order. Each entry is
-`{name, repo, namespace}`, with optional `chart` (default `name`), `version` and `values`.
+`{name, repo, namespace}`, with optional `chart` (default `name`), `version` and `values`. An OCI
+chart sets `chart: oci://<registry>/<path>` and no `repo`.
 Removing an entry uninstalls the release on the next deploy; releases installed by other means
 are left alone.
 
@@ -24,6 +25,11 @@ The presets pin their chart versions in `config.yml`:
   registries. Log in as `admin` with `harbor_admin_password` from `secrets.yml`, which defaults to
   `rancher_bootstrap_password`. Data lives in `emptyDir` volumes and is lost when a pod restarts.
   Harbor needs about 2 GB of RAM.
+- `helm_charts_elemental`: the Elemental operator and its CRDs from `registry.suse.com`. Machines
+  booted from an Elemental image (SUSE Linux Micro) register with Rancher through a
+  `MachineRegistration`, and Rancher installs RKE2 or K3s on them. The operator needs Rancher 2.14
+  or later and about 60 MB of RAM. Its UI is the *SUSE OS Management* extension, in the official
+  extensions repository that Rancher's *Extensions* page offers to add.
 
 An entry can set `reuse_secret_values: [{secret, key, value}]` for a chart that generates keys or
 passwords on every render. The deploy reads the value from that Secret and passes it back at the

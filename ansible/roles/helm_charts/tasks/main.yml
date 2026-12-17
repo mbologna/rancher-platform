@@ -8,12 +8,15 @@
       - helm_charts | reject('mapping') | list | length == 0
       - helm_charts | map(attribute='name', default='') | reject('match', '^[a-z0-9]([-a-z0-9]{0,51}[a-z0-9])?$')
         | list | length == 0
-      - helm_charts | map(attribute='repo', default='') | reject | list | length == 0
+      - helm_charts | selectattr('repo', 'defined') | map(attribute='repo') | reject | list | length == 0
+      - helm_charts | rejectattr('repo', 'defined') | map(attribute='chart', default='')
+        | reject('match', '^oci://') | list | length == 0
       - helm_charts | map(attribute='namespace', default='') | reject | list | length == 0
       - helm_charts_wanted | unique | length == helm_charts_wanted | length
     fail_msg: >-
       helm_charts must be a list of {name, chart, repo, version, namespace, values} with lowercase
-      DNS-label names, unique per namespace; got {{ helm_charts | map(attribute='name', default='?') }}.
+      DNS-label names, unique per namespace, and a repo or an oci:// chart;
+      got {{ helm_charts | map(attribute='name', default='?') }}.
 
 # Some charts generate keys on each render unless given the ones from their first install.
 - name: Read values that the charts generated before
@@ -32,7 +35,7 @@
   kubernetes.core.helm:
     name: "{{ item.name }}"
     chart_ref: "{{ item.chart | default(item.name) }}"
-    chart_repo_url: "{{ item.repo }}"
+    chart_repo_url: "{{ item.repo | default(omit) }}"
     chart_version: "{{ item.version | default(omit) }}"
     release_namespace: "{{ item.namespace }}"
     create_namespace: true

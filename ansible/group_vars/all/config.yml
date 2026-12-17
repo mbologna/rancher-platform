@@ -249,7 +249,8 @@ fleet_apps_capi_templates:
     keep_resources: true
 
 # Helm charts on the Rancher cluster: {name, chart, repo, version, namespace, values}; chart defaults
-# to name. reuse_secret_values: [{secret, key, value}] passes a value the chart generated on its first
+# to name, and an OCI chart (chart: oci://...) needs no repo.
+# reuse_secret_values: [{secret, key, value}] passes a value the chart generated on its first
 # install, read from that Secret, back to it on later deploys, so the release stays unchanged.
 # Deploy uninstalls charts it installed that are no longer listed. Presets below; combine with +, e.g.
 # helm_charts: "{{ helm_charts_monitoring + helm_charts_backup }}".
@@ -330,6 +331,16 @@ helm_charts_harbor:
       - {secret: harbor-core, key: tls.key, value: core.tokenKey}
       - {secret: harbor-core, key: tls.crt, value: core.tokenCert}
       - {secret: harbor-registry-htpasswd, key: REGISTRY_HTPASSWD, value: registry.credentials.htpasswdString}
+# The CRD chart has the same version.
+# renovate: datasource=docker depName=registry.suse.com/rancher/elemental-operator-chart
+elemental_operator_version: "1.9.3"
+# The Elemental operator: machines booted from an Elemental image (SUSE Linux Micro) register with
+# Rancher, which installs RKE2 or K3s on them.
+helm_charts_elemental:
+  - {name: elemental-operator-crds, chart: "oci://registry.suse.com/rancher/elemental-operator-crds-chart",
+     version: "{{ elemental_operator_version }}", namespace: cattle-elemental-system}
+  - {name: elemental-operator, chart: "oci://registry.suse.com/rancher/elemental-operator-chart",
+     version: "{{ elemental_operator_version }}", namespace: cattle-elemental-system}
 
 # ── Paths (defined once, used everywhere) ────────────────────────────────────
 rancher_dev_dir: /root/.rancher-dev
