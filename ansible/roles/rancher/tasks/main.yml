@@ -53,14 +53,14 @@
   changed_when: true
   when:
     - rancher_installed_image.stdout | length > 0
-    - rancher_installed_image.stdout != rancher_image_repo ~ ':' ~ rancher_target
+    - rancher_installed_image.stdout != rancher_chart_image_repo ~ ':' ~ rancher_target
 
 - name: Install or upgrade Rancher to {{ rancher_target }}
   kubernetes.core.helm:
     name: rancher
     chart_ref: "{{ rancher_chart_dir if rancher_dev_build else 'rancher' }}"
     chart_repo_url: "{{ omit if rancher_dev_build else rancher_chart_repo }}"
-    chart_version: "{{ omit if rancher_dev_build else rancher_version }}"
+    chart_version: "{{ omit if rancher_dev_build else rancher_deploy_version }}"
     release_namespace: cattle-system
     create_namespace: true
     binary_path: "{{ helm_bin }}"

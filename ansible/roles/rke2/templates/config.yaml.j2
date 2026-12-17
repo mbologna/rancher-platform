@@ -8,6 +8,9 @@ token: {{ rke2_token | to_json }}
 {% if rke2_selinux | bool %}
 selinux: true
 {% endif %}
+{% if rke2_system_default_registry | length > 0 %}
+system-default-registry: {{ rke2_system_default_registry }}
+{% endif %}
 {% if rke2_node_type == 'server' %}
 write-kubeconfig-mode: "0600"
 ingress-controller: traefik

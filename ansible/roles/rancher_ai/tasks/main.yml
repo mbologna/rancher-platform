@@ -74,7 +74,7 @@
     that: rancher_ai_chart_version | length > 0
     fail_msg: >-
       registry.suse.com has no {{ rancher_ai_chart_repository }} {{ rancher_ai_chart_major }}.x.y+up{{
-      rancher_ai_agent_version }} (Rancher {{ rancher_version }}) yet. Keep the previous
+      rancher_ai_agent_version }} (Rancher {{ rancher_deploy_version }}) yet. Keep the previous
       rancher_ai_agent_version until SUSE packages this release.
     quiet: true
 

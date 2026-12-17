@@ -3,6 +3,8 @@
 
 # renovate: datasource=github-releases depName=rancher/rke2
 rke2_version: "v1.36.7+rke2r1"
+# Registry RKE2 pulls its own images from; registry.rancher.com with Rancher Prime, else Docker Hub.
+rke2_system_default_registry: "{{ 'registry.rancher.com' if rancher_distribution == 'prime' else '' }}"
 # etcd snapshots: RKE2 writes them to /var/lib/rancher/rke2/server/db/snapshots on the host.
 rke2_etcd_snapshot_schedule: "0 */12 * * *"
 rke2_etcd_snapshot_retention: 5
@@ -19,13 +21,26 @@ rke2_etcd_s3_insecure: false
 # renovate: datasource=github-releases depName=cert-manager/cert-manager
 cert_manager_version: "v1.21.3"
 
+# community: Rancher's chart from releases.rancher.com with images from Docker Hub. prime: SUSE
+# Rancher Prime, the chart from charts.rancher.com with images from registry.rancher.com, from which
+# RKE2 then pulls its own images too (docs/rancher-prime.md).
+rancher_distribution: community
 # Rancher installs Turtles itself (2.15.2: Turtles v0.27.2, core CAPI v1.13.3). The one Rancher pin:
 # fleet/scripts/sync-providers.py derives the fleet/platform/ pins from it.
 # renovate: datasource=helm depName=rancher registryUrl=https://releases.rancher.com/server-charts/stable
 rancher_version: "2.15.3"
-# Chart channel: stable, latest (adds release candidates such as 2.15.2-rc1) or alpha.
+# The Rancher Prime release deployed with rancher_distribution: prime; Prime has patch releases
+# that the community repository does not.
+# renovate: datasource=helm depName=rancher registryUrl=https://charts.rancher.com/server-charts/prime
+rancher_prime_version: "2.15.5"
+# The release deploy installs: rancher_prime_version on Prime, else rancher_version.
+rancher_deploy_version: "{{ rancher_prime_version if rancher_distribution == 'prime' else rancher_version }}"
+# Chart channel: stable, latest (adds release candidates such as 2.15.2-rc1) or alpha. Prime has one
+# repository.
 rancher_chart_channel: stable
-rancher_chart_repo: https://releases.rancher.com/server-charts/{{ rancher_chart_channel }}
+rancher_chart_repo: >-
+  {{ 'https://charts.rancher.com/server-charts/prime' if rancher_distribution == 'prime'
+     else 'https://releases.rancher.com/server-charts/' ~ rancher_chart_channel }}
 # Development builds: rancher_image_tag: head (the next minor), v2.15-head or a commit tag such as
 # v2.17-<commit>-head runs that build with the chart from its commit. Each deploy pins head and
 # v2.15-head to the newest build's commit tag. rancher_image replaces the chart's image, for example

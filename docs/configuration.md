@@ -14,8 +14,10 @@ host in the inventory, or for one run with `-e`. `<ip>` below is the host's addr
 | `rancher_tls_source` | `rancher` | `rancher` (self-signed) or `letsEncrypt`; the latter needs `rancher_letsencrypt_email`, public DNS and port 80 open to the internet. |
 | `rancher_letsencrypt_email` | `""` | Let's Encrypt account email. |
 | `rancher_letsencrypt_environment` | `production` | `production` or `staging` (untrusted certificates, looser rate limits). |
-| `rancher_chart_channel` | `stable` | `stable`, `latest` (release candidates) or `alpha`; pair it with `rancher_version`. |
-| `rancher_chart_repo` | `https://releases.rancher.com/server-charts/{{ rancher_chart_channel }}` | Chart repository. |
+| `rancher_distribution` | `community` | `community`, or `prime` for SUSE Rancher Prime from charts.rancher.com and registry.rancher.com. See [rancher-prime.md](rancher-prime.md). |
+| `rancher_deploy_version` | `rancher_prime_version` on Prime, else `rancher_version` | Rancher release to deploy. |
+| `rancher_chart_channel` | `stable` | `stable`, `latest` (release candidates) or `alpha`; pair it with `rancher_version`. Community only. |
+| `rancher_chart_repo` | `https://charts.rancher.com/server-charts/prime` on Prime, else `https://releases.rancher.com/server-charts/{{ rancher_chart_channel }}` | Chart repository. |
 | `rancher_image` | `""` | Image repository that replaces the chart's (`rancher/rancher`, or `rancher/rancher-server` from v2.16), for example your own build. |
 | `rancher_image_tag` | `""` | Rancher image tag. Development builds (`head`, `v2.15-head`, `v2.17-<commit>-head`) use the chart from their commit; other tags use the pinned chart. |
 | `rancher_extra_values` | `{}` | Chart values merged over the playbook's own. |
@@ -26,6 +28,7 @@ host in the inventory, or for one run with `-e`. `<ip>` below is the host's addr
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `rke2_system_default_registry` | `registry.rancher.com` on Prime, else `""` (Docker Hub) | Registry RKE2 pulls its own images from. Changing it on a running cluster restarts RKE2 on each node. |
 | `rke2_etcd_snapshot_schedule` | `0 */12 * * *` | etcd snapshot schedule (cron). |
 | `rke2_etcd_snapshot_retention` | `5` | Snapshots to keep. |
 | `rke2_etcd_s3_bucket` | `""` | Also upload snapshots to this S3 (or S3-compatible) bucket. Without `rke2_etcd_s3_access_key` and `rke2_etcd_s3_secret_key`, RKE2 uses the host's AWS credentials, such as an EC2 instance profile. |
@@ -121,6 +124,7 @@ Renovate keeps these current; the values are in `config.yml`.
 | `kube_vip_version` | kube-vip, with `rancher_vip` |
 | `cert_manager_version` | cert-manager |
 | `rancher_version` | Rancher chart |
+| `rancher_prime_version` | Rancher Prime chart |
 | `rancher_ai_agent_version`, `rancher_ai_ui_version` | Rancher AI agent (upstream release; the role installs SUSE's chart package of it for the Rancher minor) and UI extension |
 | `helm_version`, `helm_diff_version` | Helm 4 and the helm-diff plugin |
 | `k8s_python_kubernetes_version`, `k8s_python_pyyaml_version` | Python packages of the virtualenv the Kubernetes modules run in |
