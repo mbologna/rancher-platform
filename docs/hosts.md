@@ -4,8 +4,9 @@ rancher-platform installs everything on one Linux host that you reach over SSH a
 user with passwordless sudo. The host needs:
 
 - openSUSE Leap 16.1, standard or Immutable mode (both tested on 29 November 2026), SLES 16.1
-  (not yet tested), or Ubuntu 26.04 (CI deploys on it for every change): the latest release of
-  each;
+  (tested on 17 December 2026 on a registered bare-metal host: the default
+  `selinux_mode: permissive` covers RKE2's tarball install, and a second deploy reported no
+  changes), or Ubuntu 26.04 (CI deploys on it for every change): the latest release of each;
 - 4 vCPUs, 16 GB RAM and 100 GB disk, plus about 1 GB RAM per kind cluster and 2 GB per node
   of a cluster that Rancher provisions;
 - ports 80 and 443 reachable from your browser.
