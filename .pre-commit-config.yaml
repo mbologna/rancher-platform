@@ -50,3 +50,23 @@ repos:
         args: [--hook-config=--tf-path=tofu]
       - id: terraform_tflint
         args: [--hook-config=--tf-path=tofu, --args=--config=__GIT_WORKING_DIR__/.tflint.hcl]
+  - repo: local
+    hooks:
+      - id: support-matrix
+        name: Check the pins against SUSE's support matrices
+        entry: python scripts/check-support-matrix.py
+        language: python
+        additional_dependencies: [pyyaml==6.0.5]
+        pass_filenames: false
+        files: |
+          (?x)^(
+            support-matrix\.yaml|renovate\.json|ansible/main\.yml|ansible/group_vars/all/config\.yml|
+            fleet/clusters/.+|scripts/.+
+          )$
+      - id: support-matrix-tests
+        name: Test the support-matrix check
+        entry: python -m unittest discover -s scripts/tests
+        language: python
+        additional_dependencies: [pyyaml==6.0.5]
+        pass_filenames: false
+        files: ^(support-matrix\.yaml|scripts/.+)$

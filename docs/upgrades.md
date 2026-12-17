@@ -7,8 +7,9 @@ Run `./manage.sh` from `ansible/`.
 Renovate proposes version bumps. Patch releases of RKE2, cert-manager and Rancher merge once the
 E2E workflow has deployed them; minor and major ones wait for review. A new release of a supported
 operating system (openSUSE Leap, SLES, Ubuntu LTS) arrives as one breaking pull request that moves
-`supported_os` and the default Lima and EC2 images, and waits for review too. Pull and run
-`./manage.sh deploy`.
+`supported_os` and the default Lima and EC2 images, and waits for review too. A pull request that
+moves Rancher or Kubernetes outside SUSE's [support matrix](support-matrix.md) fails the
+`pre-commit` check. Pull and run `./manage.sh deploy`.
 
 `deploy` refuses to skip or roll back a Kubernetes minor: go from 1.34 to 1.36 via
 `-e rke2_version=<a v1.35.x release>`. Before Rancher changes version or image, it saves an etcd

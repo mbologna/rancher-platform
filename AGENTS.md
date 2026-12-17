@@ -28,3 +28,6 @@ SemVer with the pinned Rancher as build metadata: `vX.Y.Z+up<rancher_version>`, 
   the `# rancher-version:`, Turtles and provider pins in `fleet/platform/` from
   `rancher_version`; run it after changing `rancher_version` (Provider sync does on pull
   requests).
+- A Rancher minor, a Kubernetes minor or a higher Kubernetes cap in `renovate.json` needs its row
+  in `support-matrix.yaml` (docs/support-matrix.md); the `support-matrix` pre-commit hook fails
+  without it.
