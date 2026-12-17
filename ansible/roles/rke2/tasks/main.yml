@@ -37,14 +37,24 @@
   changed_when: false
   when: rke2_installed | length == 0
 
+# RKE2 maps 80 and 443 to the ingress with iptables (hostPort) instead of binding them, so a
+# listener on another loopback address, such as the outbound-proxy some GitHub-hosted runners run
+# on 127.0.0.2:443, does not get in its way.
 - name: Refuse to install RKE2 while other services hold its ports
   ansible.builtin.assert:
-    that: rke2_port_users.stdout_lines | length == 0
+    that: rke2_port_conflicts | length == 0
     fail_msg: >-
       Ports needed by RKE2 are in use (for example by kind or Docker port mappings):
-      {{ rke2_port_users.stdout_lines | map('split') | map('join', ' ') | join('; ') }}.
+      {{ rke2_port_conflicts | map('split') | map('join', ' ') | join('; ') }}.
       Stop those services, or run `./manage.sh reset` to remove kind/k3d/K3s and all Docker data.
     quiet: true
+  vars:
+    # ss -H columns: State Recv-Q Send-Q Local-Address:Port Peer-Address:Port Process
+    rke2_port_conflicts: >-
+      {% set conflicts = [] %}{% for line in rke2_port_users.stdout_lines %}{%
+      set local = line.split()[3].rsplit(':', 1) %}{%
+      if not (local[1] in ['80', '443'] and local[0].startswith('127.') and local[0] != '127.0.0.1') %}{%
+      set _ = conflicts.append(line) %}{% endif %}{% endfor %}{{ conflicts }}
   when: rke2_installed | length == 0
 
 # Kubernetes upgrades one minor version at a time and does not support downgrades.
