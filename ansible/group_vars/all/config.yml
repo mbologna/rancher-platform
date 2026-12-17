@@ -47,13 +47,33 @@ rancher_ai_enabled: true
 rancher_ai_agent_version: "1.1.1"
 # renovate: datasource=github-releases depName=rancher/rancher-ai-ui
 rancher_ai_ui_version: "1.1.0"
-# Name Rancher answers on. Set it per host in the inventory to override the default: the host's
-# address when it is a DNS name (erlara.example.com), otherwise rancher.<ip>.sslip.io.
+# Name Rancher answers on. Set it in the inventory to override the default: the VIP's
+# rancher.<vip>.sslip.io when rancher_vip is set, else the first server's address when it is a DNS
+# name (rancher.example.com), otherwise rancher.<ip>.sslip.io.
 rancher_hostname: >-
   {{ rancher_host_address if rancher_host_address is match('^(?![0-9.]+$)[^:]+\.[^:]+$')
      else 'rancher.' ~ (rancher_host_address if rancher_host_address is match('^[0-9.]+$')
-                        else ansible_facts.default_ipv4.address) ~ '.sslip.io' }}
-rancher_host_address: "{{ ansible_host | default(inventory_hostname) }}"
+                        else hostvars[rke2_first_server].ansible_facts.default_ipv4.address) ~ '.sslip.io' }}
+rancher_host_address: >-
+  {{ rancher_vip if rancher_vip | length > 0
+     else hostvars[rke2_first_server].ansible_host | default(rke2_first_server) }}
+
+# Multi-node (docs/multi-node.md): the first host in the servers group bootstraps RKE2, the other
+# servers and the hosts in the agents group join it. Rancher runs one replica per server, up to three.
+rke2_first_server: "{{ groups['servers'] | first }}"
+rke2_node_type: "{{ 'server' if inventory_hostname in groups['servers'] else 'agent' }}"
+# Joining nodes reach the cluster through the VIP when there is one, else through the first server.
+rke2_join_address: >-
+  {{ rancher_vip if rancher_vip | length > 0
+     else hostvars[rke2_first_server].ansible_host | default(rke2_first_server) }}
+# An address kube-vip holds on the servers for the Kubernetes API, RKE2's join port and the ingress
+# (ARP, so it must be a free address in the servers' subnet). Empty: no VIP, nodes join the first
+# server and rancher_hostname must resolve to the servers.
+rancher_vip: ""
+# Interface that carries the VIP: the first server's, so every server writes the same manifest.
+rancher_vip_interface: "{{ hostvars[rke2_first_server].ansible_facts.default_ipv4.interface }}"
+# renovate: datasource=github-releases depName=kube-vip/kube-vip
+kube_vip_version: "v1.3.2"
 # TLS for the Rancher ingress: "rancher" (self-signed CA) or "letsEncrypt" (HTTP-01; port 80 must be
 # reachable from the internet and rancher_hostname must resolve publicly).
 rancher_tls_source: rancher
@@ -84,8 +104,8 @@ registry_cache_upstreams:
   - {registry: ghcr.io, url: "https://ghcr.io", port: 5002}
   - {registry: quay.io, url: "https://quay.io", port: 5003}
   - {registry: registry.k8s.io, url: "https://registry.k8s.io", port: 5004}
-# Address the caches listen on; RKE2 and the kind nodes must reach it.
-registry_cache_address: "{{ ansible_facts.default_ipv4.address }}"
+# Address the caches listen on (they run on the first server); every node and the kind nodes must reach it.
+registry_cache_address: "{{ hostvars[rke2_first_server].ansible_facts.default_ipv4.address }}"
 # renovate: datasource=docker depName=registry
 registry_cache_image_version: "3.1.3"
 # Registry name -> mirror URL, empty when the cache is off.

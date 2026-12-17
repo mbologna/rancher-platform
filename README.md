@@ -158,6 +158,7 @@ inventory, or for one run with `-e`. Each page explains the settings, caveats an
 | [Fleet apps](docs/fleet-apps.md) | Apps from Git repositories on every cluster, four samples, a staged rollout from dev to test clusters, and Ingresses at `http://<app>.<ip>.sslip.io`. | off |
 | [Cluster API](docs/cluster-api.md) | CAPI providers for [Rancher Turtles](https://turtles.docs.rancher.com/), with ClusterClasses and example clusters on Docker, AWS and EKS in [`fleet/`](fleet/README.md); the preferred way to run RKE2 on Docker. | on |
 | [Helm charts](docs/helm-charts.md) | Charts on the Rancher cluster; presets for Monitoring, Backups, Kubewarden, Longhorn and Harbor. | off |
+| [Multi-node](docs/multi-node.md) | Three RKE2 servers for Rancher high availability, agents for capacity, and a kube-vip virtual IP. | one host |
 | [Snapshots and restore](docs/snapshots.md) | etcd snapshots every 12 hours and on demand, optional S3 upload, and restore. | on |
 | [Upgrades and development builds](docs/upgrades.md) | Guarded upgrades with a snapshot first; release candidates, alphas and nightly `head` builds. | |
 | [Image cache](docs/image-cache.md) | A pull-through cache on the host for RKE2 and the downstream clusters. | off |

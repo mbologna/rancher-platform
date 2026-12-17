@@ -7,3 +7,9 @@ servers:
       # rancher_hostname: rancher.example.com  # default: ansible_host if a DNS name, else rancher.<ip>.sslip.io
       ansible_user: root
       ansible_ssh_private_key_file: ~/.ssh/id_rsa
+    # More servers (three for high availability) join the first one; see docs/multi-node.md.
+    # my-host2: {ansible_host: 1.2.3.5}
+    # my-host3: {ansible_host: 1.2.3.6}
+# agents:                                    # optional RKE2 agents
+#   hosts:
+#     my-agent1: {ansible_host: 1.2.3.7}

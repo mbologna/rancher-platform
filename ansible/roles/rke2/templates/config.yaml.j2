@@ -1,15 +1,20 @@
 # Managed by Ansible (rancher-platform)
-write-kubeconfig-mode: "0600"
-{% if rke2_token is defined %}
+{% if inventory_hostname != rke2_first_server %}
+server: https://{{ rke2_join_address }}:9345
+token: {{ rke2_join_token | to_json }}
+{% elif rke2_token is defined %}
 token: {{ rke2_token | to_json }}
 {% endif %}
-ingress-controller: traefik
 {% if rke2_selinux | bool %}
 selinux: true
 {% endif %}
+{% if rke2_node_type == 'server' %}
+write-kubeconfig-mode: "0600"
+ingress-controller: traefik
 tls-san:
-  - {{ rancher_hostname }}
-  - {{ ansible_host }}
+{% for name in rke2_tls_san %}
+  - {{ name }}
+{% endfor %}
 etcd-snapshot-schedule-cron: "{{ rke2_etcd_snapshot_schedule }}"
 etcd-snapshot-retention: {{ rke2_etcd_snapshot_retention }}
 {% if rke2_etcd_s3_bucket | length > 0 %}
@@ -26,5 +31,6 @@ etcd-s3-folder: {{ rke2_etcd_s3_folder }}
 {% if rke2_etcd_s3_access_key is defined %}
 etcd-s3-access-key: {{ rke2_etcd_s3_access_key | to_json }}
 etcd-s3-secret-key: {{ rke2_etcd_s3_secret_key | to_json }}
+{% endif %}
 {% endif %}
 {% endif %}

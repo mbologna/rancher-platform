@@ -3,12 +3,12 @@
 # "Enable and start RKE2" links the copy in /etc/systemd/system.
 - name: Unlink the RKE2 unit under /usr/local
   ansible.builtin.systemd_service:
-    name: rke2-server
+    name: "{{ rke2_service }}"
     enabled: false
     daemon_reload: true
 
 - name: Restart rke2
   ansible.builtin.systemd_service:
-    name: rke2-server
+    name: "{{ rke2_service }}"
     state: restarted
     daemon_reload: true

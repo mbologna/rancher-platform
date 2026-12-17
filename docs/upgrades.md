@@ -15,6 +15,8 @@ operating system (openSUSE Leap, SLES, Ubuntu LTS) arrives as one breaking pull 
 snapshot named `pre-upgrade-<from>-to-<to>`. Rancher cannot be downgraded, so `deploy` refuses an
 older `rancher_version`; [restore](snapshots.md) that snapshot instead.
 
+On a [multi-node](multi-node.md) cluster `deploy` upgrades RKE2 one node at a time, servers first.
+
 Changing `rancher_hostname` on a running host moves Rancher, the kubeconfig and the downstream
 agents to the new name.
 
