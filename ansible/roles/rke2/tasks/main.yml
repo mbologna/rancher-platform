@@ -254,6 +254,19 @@
     enabled: true
     state: started
 
+# RKE2 unpacks its binaries under /var/lib/rancher/rke2/data when it first starts after an install
+# or upgrade, and the files inherit container_var_lib_t, so containerd and the kubelet would run
+# unconfined (spc_t) instead of as container_runtime_t.
+- name: Label the binaries RKE2 unpacked
+  ansible.builtin.command: restorecon -R -v /var/lib/rancher/rke2/data
+  register: rke2_data_relabel
+  changed_when: rke2_data_relabel.stdout | length > 0
+  when: rke2_selinux | bool
+  notify: Restart rke2 with its containers
+
+- name: Restart RKE2 under the new labels
+  ansible.builtin.meta: flush_handlers
+
 - name: Link the bundled kubectl into PATH
   ansible.builtin.file:
     src: /var/lib/rancher/rke2/bin/kubectl

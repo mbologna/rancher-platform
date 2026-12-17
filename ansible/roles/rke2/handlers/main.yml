@@ -12,3 +12,15 @@
     name: "{{ rke2_service }}"
     state: restarted
     daemon_reload: true
+
+# Restarting the service alone leaves containerd running (KillMode=process).
+- name: Stop RKE2 and its containers
+  ansible.builtin.command: "{{ rke2_install_prefix }}/bin/rke2-killall.sh"
+  changed_when: true
+  listen: Restart rke2 with its containers
+
+- name: Start RKE2 again
+  ansible.builtin.systemd_service:
+    name: "{{ rke2_service }}"
+    state: started
+  listen: Restart rke2 with its containers
