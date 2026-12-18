@@ -157,6 +157,12 @@ capi_providers_values_url: ""
 # because the chart does not offer them. false leaves installed ones in place.
 capi_providers_k3s_enabled: true
 capi_providers_k3s_file: "{{ playbook_dir }}/../fleet/platform/k3s-providers.yaml"
+# CAPHV, the Harvester infrastructure provider, applied from fleet/platform/harvester-provider.yaml
+# because the chart does not offer it. On once capi_harvester_kubeconfig is set in secrets.yml; set
+# true when something else stores the harvester-identity Secret. false leaves an installed one in
+# place.
+capi_providers_harvester_enabled: "{{ capi_harvester_kubeconfig | default('') | length > 0 }}"
+capi_providers_harvester_file: "{{ playbook_dir }}/../fleet/platform/harvester-provider.yaml"
 # Region written to CAPA's credentials profile.
 capa_aws_region: eu-west-1
 
@@ -248,7 +254,11 @@ fleet_apps_capi_templates:
   - name: capi-cluster-templates
     repo: https://github.com/mbologna/rancher-platform
     branch: main
-    paths: [fleet/clusterclasses, fleet/identities, fleet/clusters]
+    # fleet/harvester/clusterclass needs CAPHV's resource types; fleet/harvester/example is not
+    # applied: copy it with your Harvester's values.
+    paths: >-
+      {{ ['fleet/clusterclasses', 'fleet/identities', 'fleet/clusters']
+         + (['fleet/harvester/clusterclass'] if capi_providers_harvester_enabled | bool else []) }}
     workspaces: [fleet-local]
     keep_resources: true
 

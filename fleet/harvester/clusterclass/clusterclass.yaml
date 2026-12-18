@@ -1,0 +1,433 @@
+# ClusterClass for RKE2 clusters on Harvester VMs: CAPHV (infrastructure) and CAPRKE2.
+# Adapted from CAPHV's harvester-rke2 class (release assets); CAPHV serves v1beta1 templates.
+# Nodes boot a cloud image; the control plane endpoint is a Harvester load balancer whose address
+# comes from loadBalancerIpPool, else from DHCP. The Harvester cloud provider and CSI driver are
+# not installed (no updateCloudProviderConfig), so LoadBalancer Services and Harvester volumes are
+# unavailable in the cluster; CAPHV itself sets each node's provider ID and removes the
+# uninitialized taint.
+# Nodes install RKE2 from its release tarball (CAPRKE2's airGapped path, fed by preRKE2Commands),
+# so images need no package repositories; under SELinux RKE2 then runs without its policy.
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: ClusterClass
+metadata:
+  name: harvester-rke2
+  namespace: default
+spec:
+  infrastructure:
+    templateRef:
+      apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+      kind: HarvesterClusterTemplate
+      name: harvester-rke2-cluster
+  controlPlane:
+    templateRef:
+      apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+      kind: RKE2ControlPlaneTemplate
+      name: harvester-rke2-control-plane
+    machineInfrastructure:
+      templateRef:
+        apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+        kind: HarvesterMachineTemplate
+        name: harvester-rke2-control-plane-machine
+  workers:
+    machineDeployments:
+      - class: default-worker
+        bootstrap:
+          templateRef:
+            apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+            kind: RKE2ConfigTemplate
+            name: harvester-rke2-worker-bootstrap
+        infrastructure:
+          templateRef:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            name: harvester-rke2-worker-machine
+  variables:
+    - name: vmNetwork
+      required: true
+      schema:
+        openAPIV3Schema:
+          type: string
+          description: Harvester VM network for every node, as namespace/name.
+    - name: imageName
+      required: true
+      schema:
+        openAPIV3Schema:
+          type: string
+          description: Harvester image the boot disks are cloned from, as namespace/name; a cloud image with cloud-init.
+    - name: diskSize
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: string
+          default: "40Gi"
+          description: Boot disk size.
+    - name: cpuCount
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: integer
+          default: 2
+          description: vCPUs per node.
+    - name: memorySize
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: string
+          default: "4Gi"
+          description: Memory per node.
+    - name: sshUser
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: string
+          default: "sles"
+          description: User cloud-init gives the SSH key.
+    - name: sshKeyPair
+      required: true
+      schema:
+        openAPIV3Schema:
+          type: string
+          description: Harvester KeyPair for the nodes, as namespace/name.
+    - name: targetNamespace
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: string
+          default: "default"
+          description: Harvester namespace for the VMs and load balancer.
+    - name: identitySecretName
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: string
+          default: "harvester-identity"
+          description: Secret in the Cluster's namespace whose kubeconfig key reaches Harvester.
+    - name: loadBalancerIpPool
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: string
+          default: ""
+          description: Harvester IPPool for the control plane load balancer; empty asks DHCP on the management network.
+    - name: cni
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: string
+          default: "calico"
+          enum: ["calico", "canal", "cilium"]
+          description: RKE2 CNI.
+  patches:
+    - name: vmNetwork
+      definitions:
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/networks
+              valueFrom:
+                template: |
+                  - {{ .vmNetwork }}
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/networks
+              valueFrom:
+                template: |
+                  - {{ .vmNetwork }}
+    - name: bootDisk
+      definitions:
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/volumes
+              valueFrom:
+                template: |
+                  - volumeType: image
+                    imageName: {{ .imageName }}
+                    volumeSize: {{ .diskSize }}
+                    bootOrder: 1
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/volumes
+              valueFrom:
+                template: |
+                  - volumeType: image
+                    imageName: {{ .imageName }}
+                    volumeSize: {{ .diskSize }}
+                    bootOrder: 1
+    - name: cpuCount
+      definitions:
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/cpu
+              valueFrom:
+                variable: cpuCount
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/cpu
+              valueFrom:
+                variable: cpuCount
+    - name: memorySize
+      definitions:
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/memory
+              valueFrom:
+                variable: memorySize
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/memory
+              valueFrom:
+                variable: memorySize
+    - name: sshUser
+      definitions:
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/sshUser
+              valueFrom:
+                variable: sshUser
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/sshUser
+              valueFrom:
+                variable: sshUser
+    - name: sshKeyPair
+      definitions:
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/sshKeyPair
+              valueFrom:
+                variable: sshKeyPair
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterMachineTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/sshKeyPair
+              valueFrom:
+                variable: sshKeyPair
+    - name: identitySecret
+      definitions:
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterClusterTemplate
+            matchResources:
+              infrastructureCluster: true
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/identitySecret
+              valueFrom:
+                template: |
+                  name: {{ .identitySecretName }}
+                  namespace: {{ .builtin.cluster.namespace }}
+    - name: targetNamespace
+      definitions:
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterClusterTemplate
+            matchResources:
+              infrastructureCluster: true
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/targetNamespace
+              valueFrom:
+                variable: targetNamespace
+    - name: loadBalancer
+      definitions:
+        - selector:
+            apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+            kind: HarvesterClusterTemplate
+            matchResources:
+              infrastructureCluster: true
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/loadBalancerConfig
+              valueFrom:
+                template: |
+                  {{ if .loadBalancerIpPool }}ipamType: pool
+                  ipPoolRef: {{ .loadBalancerIpPool }}{{ else }}ipamType: dhcp{{ end }}
+                  listeners:
+                    - {name: rke2-server, port: 9345, protocol: TCP, backendPort: 9345}
+    - name: cni
+      definitions:
+        - selector:
+            apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+            kind: RKE2ControlPlaneTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/serverConfig/cni
+              valueFrom:
+                variable: cni
+    - name: rke2Tarball
+      definitions:
+        - selector:
+            apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+            kind: RKE2ControlPlaneTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/preRKE2Commands
+              valueFrom:
+                template: |
+                  - mkdir -p /opt/rke2-artifacts
+                  - curl -sfL https://get.rke2.io -o /opt/install.sh
+                  - curl -sfL https://github.com/rancher/rke2/releases/download/{{ urlquery .builtin.controlPlane.version }}/rke2.linux-amd64.tar.gz -o /opt/rke2-artifacts/rke2.linux-amd64.tar.gz
+                  - curl -sfL https://github.com/rancher/rke2/releases/download/{{ urlquery .builtin.controlPlane.version }}/sha256sum-amd64.txt -o /opt/rke2-artifacts/sha256sum-amd64.txt
+        - selector:
+            apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+            kind: RKE2ConfigTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/preRKE2Commands
+              valueFrom:
+                template: |
+                  - mkdir -p /opt/rke2-artifacts
+                  - curl -sfL https://get.rke2.io -o /opt/install.sh
+                  - curl -sfL https://github.com/rancher/rke2/releases/download/{{ urlquery .builtin.machineDeployment.version }}/rke2.linux-amd64.tar.gz -o /opt/rke2-artifacts/rke2.linux-amd64.tar.gz
+                  - curl -sfL https://github.com/rancher/rke2/releases/download/{{ urlquery .builtin.machineDeployment.version }}/sha256sum-amd64.txt -o /opt/rke2-artifacts/sha256sum-amd64.txt
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+kind: HarvesterClusterTemplate
+metadata:
+  name: harvester-rke2-cluster
+  namespace: default
+spec:
+  template:
+    spec:
+      identitySecret: {name: harvester-identity, namespace: default}
+      targetNamespace: default
+      loadBalancerConfig:
+        ipamType: dhcp
+---
+apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+kind: RKE2ControlPlaneTemplate
+metadata:
+  name: harvester-rke2-control-plane
+  namespace: default
+spec:
+  template:
+    spec:
+      agentConfig:
+        airGapped: true
+      serverConfig:
+        cni: calico
+        cloudProviderName: external
+      rolloutStrategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 1
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+kind: HarvesterMachineTemplate
+metadata:
+  name: harvester-rke2-control-plane-machine
+  namespace: default
+spec:
+  template:
+    spec:
+      cpu: 2
+      memory: 4Gi
+      sshUser: sles
+      sshKeyPair: ""
+      volumes: []
+      networks: []
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+kind: HarvesterMachineTemplate
+metadata:
+  name: harvester-rke2-worker-machine
+  namespace: default
+spec:
+  template:
+    spec:
+      cpu: 2
+      memory: 4Gi
+      sshUser: sles
+      sshKeyPair: ""
+      volumes: []
+      networks: []
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: RKE2ConfigTemplate
+metadata:
+  name: harvester-rke2-worker-bootstrap
+  namespace: default
+spec:
+  template:
+    spec:
+      agentConfig:
+        airGapped: true

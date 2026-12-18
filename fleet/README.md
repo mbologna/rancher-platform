@@ -1,7 +1,8 @@
 # Fleet cluster templates
 
 Fleet bundles that create Kubernetes clusters from a Rancher management cluster with Cluster API
-(CAPI). This directory holds ClusterClasses, a shared AWS identity and three example clusters.
+(CAPI). This directory holds ClusterClasses, a shared AWS identity, example clusters, and in
+[`harvester/`](harvester/) a ClusterClass and an example for Harvester VMs.
 Rancher Turtles imports each cluster into Rancher once it is ready.
 
 The rest of this repository ([README](../README.md)) deploys the management cluster and installs
@@ -14,10 +15,13 @@ was the separate rancher-fleet-clusters repository, now archived with its histor
 | [`docker-k3s-example`](clusters/docker-k3s-example/cluster.yaml) | `docker-k3s-v136` | Docker containers on the management host (development only) | 1 control plane, 1 worker |
 | [`aws-rke2-example`](clusters/aws-rke2-example/cluster.yaml) | `aws-rke2-v136` | EC2 with an internal NLB | 1 control plane, 2 workers |
 | [`aws-eks-example`](clusters/aws-eks-example/cluster.yaml) | none | EKS with a managed node group | managed |
+| [`harvester-rke2-example`](harvester/example/cluster.yaml) | `harvester-rke2` | Harvester VMs behind a Harvester load balancer | 1 control plane, 1 worker |
 
-Registering the GitRepo applies every example. Once their `REPLACE_WITH_*` values are filled
-in, the AWS examples create billable EC2 instances, load balancers, EKS control planes and
-storage. Delete the examples you do not want from your fork first.
+Registering the GitRepo applies every example under `clusters/`. Once their `REPLACE_WITH_*`
+values are filled in, the AWS examples create billable EC2 instances, load balancers, EKS control
+planes and storage. Delete the examples you do not want from your fork first. The GitRepo leaves
+out `harvester/`, whose resources exist only where the Harvester provider runs; see
+[Harvester](#harvester).
 
 ## Versions
 
@@ -28,12 +32,13 @@ storage. Delete the examples you do not want from your fork first.
 | CAPI core | [`turtles-values.yaml`](platform/turtles-values.yaml) | the Turtles catalogue |
 | Docker (CAPD), AWS (CAPA) and RKE2 (CAPRKE2) providers | [`providers-values.yaml`](platform/providers-values.yaml) | the Turtles catalogue |
 | k3s bootstrap and control plane providers v0.5.1 | [`k3s-providers.yaml`](platform/k3s-providers.yaml) | Renovate |
+| Harvester provider (CAPHV) v0.10.1 | [`harvester-provider.yaml`](platform/harvester-provider.yaml) | Renovate |
 | Workload RKE2 v1.36.7+rke2r1 | the cluster manifests | Renovate, patches |
 | Workload k3s v1.36.7+k3s1 | [`docker-k3s-example`](clusters/docker-k3s-example/cluster.yaml) | Renovate, patches |
 | AWS cloud controller manager v1.36.1 | [`aws-ccm-v136.yaml`](clusterclasses/aws-rke2/aws-ccm-v136.yaml) | Renovate, patches automerge |
 | Docker node image kindest/node:v1.36.4 | [`docker-rke2-example`](clusters/docker-rke2-example/cluster.yaml) | Renovate, patches |
 
-Apart from the k3s providers, which the catalogue does not list, Rancher is the only provider
+Apart from the k3s and Harvester providers, which the catalogue does not list, Rancher is the only provider
 stack version chosen by hand or by Renovate, and it has one pin:
 `rancher_version` in the Ansible [`config.yml`](../ansible/group_vars/all/config.yml), the
 release that `deploy` installs and that release tags record. Each Rancher release bundles one
@@ -53,7 +58,9 @@ resources use the `v1beta2` API.
 
 Live-tested on 17 October 2026: the Docker and AWS RKE2 examples reached `Available` and were
 imported into Rancher. On 17 December 2026 the Docker k3s example did the same, and a pod ran
-on it. The EKS example has not been live-tested.
+on it. On 18 December 2026 the `harvester-rke2` class, with the example's settings and SLES 16.0
+nodes, built a cluster on Harvester 1.9.1 under Rancher Prime 2.15.5 that reached `Available`,
+was imported, and ran a pod. The EKS example has not been live-tested.
 
 ## Quick start
 
@@ -80,8 +87,8 @@ on it. The EKS example has not been live-tested.
    The first fails while placeholders remain. The second checks provider versions and
    ownership, controller availability, feature flags, CRDs, Rancher's `server-url`, and that
    no example cluster name already exists. It does not test AWS permissions or networking.
-   Add `--without aws` when the deploy had no AWS credentials, and `--without docker` when it
-   ran without CAPD.
+   Add `--without aws` when the deploy had no AWS credentials, `--without docker` when it
+   ran without CAPD, and `--with harvester` when it installed the Harvester provider.
 
 4. **Register the GitRepo.** Point `spec.repo` and `spec.branch` in
    [`gitrepo.yaml`](gitrepo.yaml) at your fork (its paths are already under `fleet/`), then
@@ -129,6 +136,35 @@ networks. Nodes need outbound internet access to download RKE2 and images.
 **EKS** needs a VPC and at least two subnets in different availability zones, and a
 Kubernetes version that EKS currently offers in the region.
 
+## Harvester
+
+The Harvester provider ([CAPHV][caphv]) creates the nodes as VMs on a Harvester cluster. The
+Ansible deploy installs it once `capi_harvester_kubeconfig` in `secrets.yml` holds a kubeconfig
+for Harvester, and stores that kubeconfig as the `harvester-identity` Secret in `default`, the
+namespace the `harvester-rke2` class reads it from. CAPHV and the cluster's nodes connect to the
+server in it, so the address must be reachable from the management cluster's pods and from the
+VM network. Use a service account token: tokens Rancher issues expire after at most 90 days.
+
+On Harvester, create before the first cluster:
+
+- a VM network that the management cluster reaches and that gives the VMs addresses by DHCP;
+- a cloud image with cloud-init, such as SLES 16.0 Minimal-VM Cloud;
+- a KeyPair for SSH to the nodes;
+- an IPPool for the control plane load balancers, from which the management cluster and the
+  nodes reach the API (`loadBalancerIpPool`). Without one the load balancer asks for an address
+  by DHCP on Harvester's management network.
+
+Harvester's kube-vip binds every load balancer address to the management interface. When the
+IPPool is on a VLAN that the management network does not reach, give each load balancer Service
+the annotation `kube-vip.io/serviceInterface: <bridge>.<vlan>` before kube-vip first sees it; a
+`MutatingAdmissionPolicy` on Harvester can add it to Services labelled
+`loadbalancer.harvesterhci.io/servicelb` whose address lies in that VLAN.
+
+With `capi_providers_harvester_enabled`, `fleet_apps_capi_templates` adds
+`fleet/harvester/clusterclass` to the GitRepo's paths. Copy
+[`harvester/example`](harvester/example/cluster.yaml) with your values into a path of your own
+and add that path too.
+
 ## Cluster classes
 
 Published templates are immutable; a change needs a new class name. The `-v136` classes are
@@ -163,6 +199,34 @@ Docker k3s uses the k3s providers from [k3s-io/cluster-api-k3s][k3s-provider]. T
 the `v1beta1` provider contract, which core CAPI supports until v1.16 (April 2027). Clusters run
 with `cloud-provider=external`; CAPD sets each node's provider ID.
 
+Harvester RKE2 (`harvester-rke2`) variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `vmNetwork` | required | Harvester VM network, `namespace/name` |
+| `imageName` | required | Harvester image for the boot disk, `namespace/name` |
+| `sshKeyPair` | required | Harvester KeyPair, `namespace/name` |
+| `diskSize` | `40Gi` | Boot disk size |
+| `cpuCount`, `memorySize` | `2`, `4Gi` | Size of every node |
+| `sshUser` | `sles` | The image's cloud-init user |
+| `targetNamespace` | `default` | Harvester namespace for the VMs and load balancer |
+| `identitySecretName` | `harvester-identity` | Secret with the Harvester kubeconfig, in the cluster's namespace |
+| `loadBalancerIpPool` | empty | Harvester IPPool for the control plane endpoint; empty uses DHCP |
+| `cni` | `calico` | RKE2 CNI |
+
+Nodes install RKE2 from its release tarball through CAPRKE2's air-gapped path, so the image
+needs no package repositories. On an image with SELinux enforcing, such as SLES 16.0, RKE2 then
+runs without its SELinux policy. The class installs neither the Harvester cloud provider nor
+its CSI driver: CAPHV sets each node's provider ID itself, and the cluster has no `LoadBalancer`
+Services or Harvester volumes. The pinned CAPHV release lists Harvester 1.7 and 1.8 as supported.
+
+The pinned CAPHV release can mark a `HarvesterMachine` ready without the `status.initialization.provisioned`
+field that CAPI's `v1beta2` contract reads. This happens when the VM's address appears only after
+the VM starts, as with DHCP, and the Machine then never leaves `Provisioning`. CAPHV's main
+branch fixes it, in no release yet. Until then `harvester-provider.yaml` carries a
+`MutatingAdmissionPolicy` that sets the field whenever CAPHV writes `ready`; it needs Kubernetes
+1.36 on the management cluster.
+
 The EKS example uses `AWSManagedControlPlane` and `AWSManagedMachinePool` directly. Its
 Kubernetes version is independent of the RKE2 examples.
 
@@ -177,6 +241,7 @@ second `rancher-turtles` release.
 | [`platform/providers-values.yaml`](platform/providers-values.yaml) | `rancher-turtles-providers` chart: CAPA, CAPD and both CAPRKE2 providers |
 | [`platform/core-config.yaml`](platform/core-config.yaml) | Secret enabling core CAPI's `ClusterTopology` feature |
 | [`platform/k3s-providers.yaml`](platform/k3s-providers.yaml) | `CAPIProvider` resources for the k3s bootstrap and control plane providers; apply with `kubectl` |
+| [`platform/harvester-provider.yaml`](platform/harvester-provider.yaml) | `CAPIProvider` for CAPHV; apply with `kubectl`, then create the `harvester-identity` Secret |
 
 Use the charts from the Turtles tag in `turtles-values.yaml` or the matching Rancher-packaged
 chart. Apply `core-config.yaml` in `cattle-capi-system` before the core provider reconciles.
@@ -191,7 +256,8 @@ accepts both.
 clusterclasses/   ClusterClasses and the AWS CCM ClusterResourceSets (Fleet bundles)
 identities/       AWS cluster identity (Fleet bundle)
 clusters/         example clusters (Fleet bundles)
-platform/         provider chart values and the k3s providers; applied by the platform, never by Fleet
+harvester/        Harvester ClusterClass and example cluster (Fleet bundles, outside gitrepo.yaml)
+platform/         provider chart values, the k3s and Harvester providers; applied by the platform, never by Fleet
 scripts/          validate-repo.py, check-platform.py, sync-providers.py and schema helpers
 tests/            unit tests for the scripts
 docs/             migration guide
@@ -255,3 +321,4 @@ migration.
 [uv]: https://docs.astral.sh/uv/
 [yq]: https://github.com/mikefarah/yq
 [k3s-provider]: https://github.com/k3s-io/cluster-api-k3s
+[caphv]: https://github.com/harvester/cluster-api-provider-harvester

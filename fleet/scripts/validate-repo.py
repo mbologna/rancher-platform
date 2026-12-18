@@ -506,10 +506,12 @@ if (
     or core_secret.get("stringData", {}).get("CLUSTER_TOPOLOGY") != "true"
 ):
     fail("platform: core config Secret must enable ClusterTopology and match chart values")
-# The k3s providers are not in the chart; the Ansible role applies platform/k3s-providers.yaml.
+# The k3s and Harvester providers are not in the chart; the Ansible role applies their files.
 K3S_PROVIDERS = ROOT / "platform/k3s-providers.yaml"
+HARVESTER_PROVIDER = ROOT / "platform/harvester-provider.yaml"
 if any(
-    resource["kind"] == "CAPIProvider" and path != K3S_PROVIDERS for path, resource in resources
+    resource["kind"] == "CAPIProvider" and path not in (K3S_PROVIDERS, HARVESTER_PROVIDER)
+    for path, resource in resources
 ):
     fail("Fleet must not own CAPIProvider resources; configure the platform chart")
 k3s_providers = {
@@ -533,6 +535,33 @@ for provider_type, components in (("bootstrap", "bootstrap"), ("controlPlane", "
         fail(f"platform/k3s-providers.yaml: {provider_type} URL must be {expected_url}")
 if len({spec.get("version") for spec in k3s_providers.values()}) > 1:
     fail("platform/k3s-providers.yaml: k3s bootstrap and control-plane versions differ")
+harvester_providers = [
+    resource.get("spec", {})
+    for path, resource in resources
+    if path == HARVESTER_PROVIDER and resource["kind"] == "CAPIProvider"
+]
+if len(harvester_providers) != 1:
+    fail("platform/harvester-provider.yaml: expected one CAPIProvider")
+else:
+    spec = harvester_providers[0]
+    version = spec.get("version", "")
+    if (
+        spec.get("name") != "harvester"
+        or spec.get("type") != "infrastructure"
+        or spec.get("enableAutomaticUpdate") is not False
+    ):
+        fail(
+            "platform/harvester-provider.yaml: must be the harvester infrastructure provider "
+            "without automatic updates"
+        )
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", version):
+        fail("platform/harvester-provider.yaml: requires an explicit stable release")
+    expected_url = (
+        "https://github.com/harvester/cluster-api-provider-harvester/releases/"
+        f"{version}/infrastructure-components.yaml"
+    )
+    if spec.get("fetchConfig", {}).get("url") != expected_url:
+        fail(f"platform/harvester-provider.yaml: URL must be {expected_url}")
 
 if args.schemas and not errors:
     from schema_validation import validate_schemas

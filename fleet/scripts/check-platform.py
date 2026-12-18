@@ -92,6 +92,14 @@ def main():
         default=[],
         help="Skip the checks of a provider the deploy left out; repeatable",
     )
+    parser.add_argument(
+        "--with",
+        dest="with_providers",
+        action="append",
+        choices=("harvester",),
+        default=[],
+        help="Also check an opt-in provider; repeatable",
+    )
     args = parser.parse_args()
     errors = []
 
@@ -136,6 +144,19 @@ def main():
             if item.get("kind") == "CAPIProvider"
         ]
         errors.extend(provider_errors(capiproviders, k3s, chart_owned=False))
+    # CAPHV is opt-in; the Ansible role applies platform/harvester-provider.yaml.
+    if "harvester" in args.with_providers:
+        harvester = [
+            (
+                item["spec"]["type"],
+                "harvester",
+                item["metadata"]["namespace"],
+                item["spec"]["version"],
+            )
+            for item in yaml_documents(ROOT / "platform/harvester-provider.yaml")
+            if item.get("kind") == "CAPIProvider"
+        ]
+        errors.extend(provider_errors(capiproviders, harvester, chart_owned=False))
     server = kubectl("version")["serverVersion"]
     minor = int(re.match(r"\d+", server["minor"])[0])
     if server["major"] != "1" or minor not in (34, 35, 36):
@@ -163,6 +184,8 @@ def main():
         )
         if name not in args.without
     ]
+    if "harvester" in args.with_providers:
+        controllers.append("caphv-controller-manager")
     for name in controllers:
         matches = [item for item in deployments if item["metadata"]["name"] == name]
         if len(matches) != 1:
@@ -239,6 +262,18 @@ def main():
             errors.append(f"{crd['metadata']['name']}: CRD is not Established")
     if required:
         errors.append(f"Missing CRDs: {', '.join(sorted(required))}")
+    # CAPHV serves its templates as v1beta1 only.
+    if "harvester" in args.with_providers:
+        names = {crd["metadata"]["name"] for crd in kubectl("get", "crds")["items"]}
+        for crd in (
+            "harvesterclustertemplates.infrastructure.cluster.x-k8s.io",
+            "harvestermachinetemplates.infrastructure.cluster.x-k8s.io",
+        ):
+            if crd not in names:
+                errors.append(f"Missing CRD: {crd}")
+        secret = kubectl("get", "secret", "harvester-identity", "-n", "default")
+        if not secret.get("data", {}).get("kubeconfig"):
+            errors.append("Secret/harvester-identity: missing the kubeconfig key")
     for name, keys in (
         ()
         if "aws" in args.without
