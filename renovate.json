@@ -19,7 +19,9 @@
       "managerFilePatterns": [
         "/^fleet/platform/.*-values\\.yaml$/",
         "/^fleet/platform/k3s-providers\\.yaml$/",
-        "/^fleet/clusters/.*\\/cluster\\.yaml$/"
+        "/^fleet/platform/harvester-provider\\.yaml$/",
+        "/^fleet/clusters/.*\\/cluster\\.yaml$/",
+        "/^fleet/harvester/example/cluster\\.yaml$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s+(?:# chart-version:|version:) (?<currentValue>\\S+)"
@@ -36,6 +38,18 @@
         "/releases/(?<currentValue>v[^/]+)/(?:bootstrap|control-plane)-components\\.yaml"
       ],
       "depNameTemplate": "k3s-io/cluster-api-k3s",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "fleet/: the CAPHV release in its CAPIProvider's components URL, moved with its version",
+      "managerFilePatterns": [
+        "/^fleet/platform/harvester-provider\\.yaml$/"
+      ],
+      "matchStrings": [
+        "/releases/(?<currentValue>v[^/]+)/infrastructure-components\\.yaml"
+      ],
+      "depNameTemplate": "harvester/cluster-api-provider-harvester",
       "datasourceTemplate": "github-releases"
     },
     {
@@ -220,6 +234,18 @@
         "(?<depName>kindest/node):(?<currentValue>v[^\\s|]+)"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "fleet/README.md: the CAPHV release of the version table, moved with its pin",
+      "managerFilePatterns": [
+        "/^fleet/README\\.md$/"
+      ],
+      "matchStrings": [
+        "Harvester provider \\(CAPHV\\) (?<currentValue>v\\S+)"
+      ],
+      "depNameTemplate": "harvester/cluster-api-provider-harvester",
+      "datasourceTemplate": "github-releases"
     }
   ],
   "packageRules": [

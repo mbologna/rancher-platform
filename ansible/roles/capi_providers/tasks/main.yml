@@ -126,6 +126,28 @@
     definition: "{{ lookup('ansible.builtin.file', capi_providers_k3s_file) | ansible.builtin.from_yaml_all | list }}"
   when: capi_providers_k3s_enabled | bool
 
+# The chart has no Harvester provider either; its CAPIProvider is a manifest in fleet/platform.
+- name: Install the Harvester provider
+  kubernetes.core.k8s:
+    definition: >-
+      {{ lookup('ansible.builtin.file', capi_providers_harvester_file) | ansible.builtin.from_yaml_all | list }}
+  when: capi_providers_harvester_enabled | bool
+
+# The harvester-rke2 ClusterClass reads the kubeconfig from this Secret in the Cluster's namespace.
+- name: Store the Harvester kubeconfig for CAPHV
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: v1
+      kind: Secret
+      type: Opaque
+      metadata:
+        name: harvester-identity
+        namespace: default
+      data:
+        kubeconfig: "{{ capi_harvester_kubeconfig | b64encode }}"
+  no_log: true
+  when: capi_harvester_kubeconfig | default('') | length > 0
+
 - name: Wait for every CAPI provider to be ready
   kubernetes.core.k8s_info:
     api_version: "{{ capi_providers_api }}"

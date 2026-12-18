@@ -55,6 +55,11 @@ def validate_schemas(root, resources, platform):
         for path, resource in resources
         if path == root / "platform/k3s-providers.yaml" and resource["kind"] == "CAPIProvider"
     )
+    caphv = next(
+        resource["spec"]["version"]
+        for path, resource in resources
+        if path == root / "platform/harvester-provider.yaml" and resource["kind"] == "CAPIProvider"
+    )
     urls = [
         f"https://github.com/kubernetes-sigs/cluster-api/releases/download/{capi}/core-components.yaml",
         f"https://github.com/kubernetes-sigs/cluster-api/releases/download/{capi}/infrastructure-components-development.yaml",
@@ -63,6 +68,7 @@ def validate_schemas(root, resources, platform):
         f"https://github.com/rancher/cluster-api-provider-rke2/releases/download/{rke2}/control-plane-components.yaml",
         f"https://github.com/k3s-io/cluster-api-k3s/releases/download/{k3s}/bootstrap-components.yaml",
         f"https://github.com/k3s-io/cluster-api-k3s/releases/download/{k3s}/control-plane-components.yaml",
+        f"https://github.com/harvester/cluster-api-provider-harvester/releases/download/{caphv}/infrastructure-components.yaml",
     ]
     schemas = {}
     for url in urls:

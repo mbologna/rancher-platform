@@ -95,6 +95,8 @@ an optional `agents` group adds workers. See [multi-node.md](multi-node.md).
 | `capi_providers_values_url` | `""` | URL of another values file to download instead. |
 | `capi_providers_k3s_enabled` | `true` | Apply the k3s bootstrap and control plane providers, which the chart does not offer. `false` leaves installed ones in place. |
 | `capi_providers_k3s_file` | `{{ playbook_dir }}/../fleet/platform/k3s-providers.yaml` | Their `CAPIProvider` manifests. |
+| `capi_providers_harvester_enabled` | `true` once `capi_harvester_kubeconfig` is set | Apply the Harvester provider (CAPHV) and add `fleet/harvester/clusterclass` to `fleet_apps_capi_templates`. Set `true` when something else stores the `harvester-identity` Secret; `false` leaves an installed provider in place. |
+| `capi_providers_harvester_file` | `{{ playbook_dir }}/../fleet/platform/harvester-provider.yaml` | Its `CAPIProvider` manifest. |
 | `capa_aws_region` | `eu-west-1` | Region written to CAPA's credentials profile. |
 
 ## Kubeconfig and paths
@@ -151,6 +153,7 @@ Set these in `secrets.yml`. Encrypt the file with `ansible-vault` if it holds cl
 | `rancher_bootstrap_password` | Rancher `admin` password, 12 or more characters. Required. |
 | `rancher_admin_password` | The `admin` password, if you changed it in the UI; `deploy` uses it for the kubeconfig. Defaults to `rancher_bootstrap_password`. |
 | `capa_aws_access_key_id`, `capa_aws_secret_access_key` | AWS keys for CAPA, stored as the `capa-credentials` and `cluster-identity` Secrets; setting them enables the AWS provider. |
+| `capi_harvester_kubeconfig` | A kubeconfig for a Harvester cluster, stored as the `harvester-identity` Secret in `default`; setting it enables the Harvester provider ([Harvester](../fleet/README.md#harvester)). |
 | `registry_cache_dockerhub_username`, `registry_cache_dockerhub_password` | Docker Hub account for the image cache; an access token works as the password. |
 | `rke2_etcd_s3_access_key`, `rke2_etcd_s3_secret_key` | S3 keys for etcd snapshot uploads. |
 | `rke2_token` | The RKE2 cluster token, which a rebuilt host needs to restore the old cluster's snapshots ([Snapshots and restore](snapshots.md#restore-on-a-rebuilt-host)). Unset, the other nodes of a [multi-node](multi-node.md) cluster read it from the first server. |

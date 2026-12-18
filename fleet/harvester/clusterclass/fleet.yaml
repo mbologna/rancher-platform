@@ -1,0 +1,4 @@
+name: capi-cluster-templates-harvester-clusterclass
+helm:
+  releaseName: capi-cluster-templates-harvester-clusterclass
+defaultNamespace: default

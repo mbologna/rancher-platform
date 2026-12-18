@@ -1,0 +1,59 @@
+# CAPHV, the Harvester infrastructure provider (harvester/cluster-api-provider-harvester).
+# The Turtles providers chart has none, so the Ansible capi_providers role applies this CAPIProvider
+# next to it once Harvester is configured. Renovate moves the version together with its URL.
+# The admission policy works around a CAPHV bug; remove it once a release sets
+# status.initialization.provisioned whenever it sets status.ready (fixed on its main branch).
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: caphv-system
+---
+apiVersion: turtles-capi.cattle.io/v1alpha1
+kind: CAPIProvider
+metadata:
+  name: harvester
+  namespace: caphv-system
+spec:
+  name: harvester
+  type: infrastructure
+  # renovate: datasource=github-releases depName=harvester/cluster-api-provider-harvester
+  version: v0.10.1
+  enableAutomaticUpdate: false
+  fetchConfig:
+    url: https://github.com/harvester/cluster-api-provider-harvester/releases/v0.10.1/infrastructure-components.yaml
+---
+# The pinned CAPHV can mark a HarvesterMachine ready without status.initialization.provisioned,
+# which CAPI's v1beta2 contract reads, when the VM's address appears after the VM starts (DHCP):
+# the Machine then never leaves Provisioning. This sets provisioned whenever CAPHV writes ready.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: caphv-machine-provisioned
+spec:
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["infrastructure.cluster.x-k8s.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["harvestermachines/status"]
+  matchConditions:
+    - name: ready-not-provisioned
+      expression: >-
+        has(object.status) && has(object.status.ready) && object.status.ready &&
+        !(has(object.status.initialization) && has(object.status.initialization.provisioned) &&
+        object.status.initialization.provisioned)
+  failurePolicy: Ignore
+  reinvocationPolicy: Never
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{status: Object.status{initialization: Object.status.initialization{provisioned: true}}}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: caphv-machine-provisioned
+spec:
+  policyName: caphv-machine-provisioned
