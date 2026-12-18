@@ -77,13 +77,16 @@
 - name: Install the rke2-selinux policy
   when: rke2_selinux | bool
   block:
-    - name: Read the installed packages
-      ansible.builtin.package_facts:
-        manager: rpm
+    # rpm, not package_facts: the SL Micro Base images lack Python's rpm module.
+    - name: Check for rke2-selinux
+      ansible.builtin.command: rpm -q rke2-selinux # noqa: command-instead-of-module
+      register: rke2_selinux_query
+      changed_when: false
+      failed_when: false
 
     - name: Note whether rke2-selinux is missing
       ansible.builtin.set_fact:
-        rke2_selinux_missing: "{{ 'rke2-selinux' not in ansible_facts.packages }}"
+        rke2_selinux_missing: "{{ rke2_selinux_query.rc != 0 }}"
 
     # transactional-update keeps the snapshot and returns 0 even when the command fails, so the
     # result is checked after the reboot.
@@ -101,18 +104,12 @@
       ansible.builtin.reboot:
       when: rke2_selinux_missing
 
-    - name: Read the installed packages after the reboot
-      ansible.builtin.package_facts:
-        manager: rpm
-      when: rke2_selinux_missing
-
+    # On failure, /var/log/transactional-update.log on the host has zypper's output.
     - name: Check that rke2-selinux is installed
-      ansible.builtin.assert:
-        that: "'rke2-selinux' in ansible_facts.packages"
-        fail_msg: >-
-          rke2-selinux did not install; /var/log/transactional-update.log on the host has zypper's
-          output.
-        quiet: true
+      ansible.builtin.command: rpm -q rke2-selinux # noqa: command-instead-of-module
+      register: rke2_selinux_installed
+      changed_when: false
+      failed_when: rke2_selinux_installed.rc != 0
       when: rke2_selinux_missing
 
     # RKE2's install script labels its files only when the policy is already there.
