@@ -133,20 +133,25 @@
       {{ lookup('ansible.builtin.file', capi_providers_harvester_file) | ansible.builtin.from_yaml_all | list }}
   when: capi_providers_harvester_enabled | bool
 
-# The harvester-rke2 ClusterClass reads the kubeconfig from this Secret in the Cluster's namespace.
-- name: Store the Harvester kubeconfig for CAPHV
+# The harvester-rke2 ClusterClass reads these Secrets in the Cluster's namespace: the kubeconfig
+# CAPHV uses, and the one for the clusters' cloud provider and CSI driver (harvesterCloudProvider).
+- name: Store the Harvester kubeconfigs
   kubernetes.core.k8s:
     definition:
       apiVersion: v1
       kind: Secret
       type: Opaque
       metadata:
-        name: harvester-identity
+        name: "{{ item.name }}"
         namespace: default
-      data:
-        kubeconfig: "{{ capi_harvester_kubeconfig | b64encode }}"
+      data: "{{ {item.key: item.value | b64encode} }}"
+  loop:
+    - {name: harvester-identity, key: kubeconfig, value: "{{ capi_harvester_kubeconfig | default('') }}"}
+    - {name: harvester-cloud-config, key: cloud-config, value: "{{ capi_harvester_cloud_config | default('') }}"}
+  loop_control:
+    label: "{{ item.name }}"
   no_log: true
-  when: capi_harvester_kubeconfig | default('') | length > 0
+  when: item.value | length > 0
 
 - name: Wait for every CAPI provider to be ready
   kubernetes.core.k8s_info:

@@ -9,6 +9,8 @@
 #   3. sshKeyPair         - a KeyPair (namespace/name) for SSH to the nodes
 #   4. loadBalancerIpPool - an IPPool on the VM network for the control plane endpoint, so
 #                           Rancher reaches it; empty asks DHCP on the management network
+#   5. optional: harvesterCloudProvider true, with a harvester-cloud-config Secret in this
+#      namespace for the Harvester cloud provider and CSI driver (fleet/README.md#harvester)
 # The harvester-identity Secret in this namespace holds the kubeconfig CAPHV uses
 # (capi_harvester_kubeconfig in secrets.yml).
 ---
