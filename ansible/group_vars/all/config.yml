@@ -97,7 +97,7 @@ rancher_letsencrypt_email: ""
 rancher_letsencrypt_environment: production
 
 # renovate: datasource=github-releases depName=helm/helm
-helm_version: "v4.3.2"
+helm_version: "v4.3.3"
 # renovate: datasource=github-releases depName=databus23/helm-diff
 helm_diff_version: "v3.15.16"
 
@@ -322,7 +322,7 @@ helm_charts_longhorn:
       persistence: {defaultClass: false, defaultClassReplicaCount: 1}
       defaultSettings: {defaultReplicaCount: 1}
 # renovate: datasource=helm depName=harbor registryUrl=https://helm.goharbor.io
-harbor_version: "1.19.5"
+harbor_version: "1.20.0"
 # Harbor container registry at http://harbor.<fleet_apps_ingress_domain>, for testing private
 # registries. Its data is in emptyDir volumes and is lost when a pod restarts. The admin password is
 # harbor_admin_password from secrets.yml, else rancher_bootstrap_password.
