@@ -9,7 +9,7 @@ without credentials. `/rancherversion` then reports `"RancherPrime":"true"`, and
 SUSE brand.
 
 `rancher_prime_version` pins the Prime release, which Renovate updates like `rancher_version`. Prime
-has patch releases the community repository lacks (2.15.4 and 2.15.5 of Rancher 2.15), so the two
+has patch releases the community repository lacks (2.15.4 and 2.15.5 of Rancher 2.16), so the two
 pins differ.
 
 ```bash
