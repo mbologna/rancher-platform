@@ -233,7 +233,8 @@ With `harvesterCloudProvider: true` the servers run with `cloud-provider-name: h
 deploys the Harvester cloud provider and CSI driver it bundles. On nodes where RKE2 runs with
 its SELinux policy the cloud provider, confined, cannot read the cloud-config file on the node,
 so a script on the servers also stores it as the Secret `kube-system/harvester-cloud-config`,
-which the cloud provider reads. `LoadBalancer` Services then get
+which the cloud provider reads; and the CSI driver's controller sidecars run as `spc_t`, because
+SELinux keeps confined containers from the driver's socket on the node. `LoadBalancer` Services then get
 Harvester load balancers, named after the cluster, and the `harvester` StorageClass gives
 volumes on Harvester's storage. Both read a kubeconfig that every node gets from the
 `cloudConfigSecretName` Secret (key `cloud-config`), whose current context sets the Harvester
@@ -254,7 +255,13 @@ A control plane rollout or scale-down can stop with `Failed to move leadership t
 machine` in the `rke2-control-plane-controller-manager` log, on new clusters as well as recreated
 ones: CAPRKE2 fails to build its etcd client ([rancher/cluster-api-provider-rke2#919][caprke2-919],
 fixed from CAPRKE2 v0.26.0, newer than the release the pinned Turtles installs). Restarting the
-controller clears it: `kubectl -n rke2-control-plane-system rollout restart deploy/rke2-control-plane-controller-manager`. The pinned CAPHV release lists Harvester 1.7 and 1.8 as supported.
+controller clears it: `kubectl -n rke2-control-plane-system rollout restart deploy/rke2-control-plane-controller-manager`.
+
+A control plane rollout can also stall at `WaitingForPreTerminateHook`: the Harvester load
+balancer checks only that port 6443 accepts connections, so the outgoing server stays behind it
+after its etcd member is removed, and the requests it receives hang. CAPRKE2 then times out on
+about half its requests and cannot finish removing the machine. Stopping the outgoing VM on
+Harvester (`runStrategy: Halted`) takes it out of the load balancer; CAPI deletes it afterwards. The pinned CAPHV release lists Harvester 1.7 and 1.8 as supported.
 
 The pinned CAPHV release can mark a `HarvesterMachine` ready without the `status.initialization.provisioned`
 field that CAPI's `v1beta2` contract reads. This happens when the VM's address appears only after

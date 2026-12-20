@@ -467,6 +467,24 @@ spec:
                     --namespace kube-system --dry-run=client --output yaml \
                     --from-file cloud-config=/var/lib/rancher/rke2/etc/config-files/cloud-provider-config \
                     > /var/lib/rancher/rke2/server/manifests/harvester-cloud-config.yaml
+            # The CSI driver's controller sidecars reach the driver through a socket on the node,
+            # which SELinux keeps confined containers from; spc_t lets them connect.
+            - op: add
+              path: /spec/template/spec/files/-
+              value:
+                path: /var/lib/rancher/rke2/server/manifests/harvester-csi-driver-config.yaml
+                permissions: "0600"
+                content: |
+                  apiVersion: helm.cattle.io/v1
+                  kind: HelmChartConfig
+                  metadata:
+                    name: harvester-csi-driver
+                    namespace: kube-system
+                  spec:
+                    valuesContent: |-
+                      podSecurityContext:
+                        seLinuxOptions:
+                          type: spc_t
             - op: add
               path: /spec/template/spec/postRKE2Commands
               value:
