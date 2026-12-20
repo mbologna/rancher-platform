@@ -257,6 +257,14 @@ ones: CAPRKE2 fails to build its etcd client ([rancher/cluster-api-provider-rke2
 fixed from CAPRKE2 v0.26.0, newer than the release the pinned Turtles installs). Restarting the
 controller clears it: `kubectl -n rke2-control-plane-system rollout restart deploy/rke2-control-plane-controller-manager`.
 
+CAPHV takes the Cluster API failure domains from the Harvester nodes, their
+`topology.kubernetes.io/zone` labels if every node has one and their hostnames otherwise, and
+pins each VM to its machine's domain. Without zone labels each VM is pinned to one host: it
+cannot live-migrate, so Harvester cannot drain that host for maintenance or an upgrade. Label the
+Harvester nodes with zones of two or more hosts each; with three zones a three-node control plane
+still spreads across them. A machine keeps the domain it was created in, so roll existing
+machines afterwards (`spec.rolloutAfter` on the RKE2ControlPlane).
+
 A control plane rollout can also stall at `WaitingForPreTerminateHook`: the Harvester load
 balancer checks only that port 6443 accepts connections, so the outgoing server stays behind it
 after its etcd member is removed, and the requests it receives hang. CAPRKE2 then times out on
