@@ -449,6 +449,46 @@ spec:
                         global:
                           cattle:
                             clusterName: {{ .builtin.cluster.name }}
+                        cloudConfig:
+                          secretName: harvester-cloud-config
+                          secretKey: cloud-config
+            # The cloud provider runs confined by SELinux on nodes with RKE2's policy and cannot read
+            # the cloud-config on the node (container_var_lib_t); this turns it into a Secret it reads.
+            - op: add
+              path: /spec/template/spec/files/-
+              value:
+                path: /var/lib/rancher/rke2/etc/config-files/harvester-cloud-config-secret.sh
+                permissions: "0700"
+                content: |
+                  #!/bin/sh
+                  set -eu
+                  umask 077
+                  /var/lib/rancher/rke2/bin/kubectl create secret generic harvester-cloud-config \
+                    --namespace kube-system --dry-run=client --output yaml \
+                    --from-file cloud-config=/var/lib/rancher/rke2/etc/config-files/cloud-provider-config \
+                    > /var/lib/rancher/rke2/server/manifests/harvester-cloud-config.yaml
+            # The CSI driver's controller sidecars reach the driver through a socket on the node,
+            # which SELinux keeps confined containers from; spc_t lets them connect.
+            - op: add
+              path: /spec/template/spec/files/-
+              value:
+                path: /var/lib/rancher/rke2/server/manifests/harvester-csi-driver-config.yaml
+                permissions: "0600"
+                content: |
+                  apiVersion: helm.cattle.io/v1
+                  kind: HelmChartConfig
+                  metadata:
+                    name: harvester-csi-driver
+                    namespace: kube-system
+                  spec:
+                    valuesContent: |-
+                      podSecurityContext:
+                        seLinuxOptions:
+                          type: spc_t
+            - op: add
+              path: /spec/template/spec/postRKE2Commands
+              value:
+                - /var/lib/rancher/rke2/etc/config-files/harvester-cloud-config-secret.sh
         - selector:
             apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
             kind: RKE2ConfigTemplate
