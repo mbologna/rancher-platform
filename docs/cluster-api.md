@@ -1,6 +1,6 @@
 # Cluster API
 
-Rancher 2.15 installs Turtles with core CAPI, and `deploy` adds the `rancher-turtles-providers`
+Rancher 2.16 installs Turtles with core CAPI, and `deploy` adds the `rancher-turtles-providers`
 release: CAPRKE2, CAPD (`capd_enabled`, which follows `install_docker`) and, once
 `capa_aws_access_key_id` and `capa_aws_secret_access_key` are set in `secrets.yml`, CAPA with its
 `capa-credentials` and `cluster-identity` Secrets. Provider versions and settings come from

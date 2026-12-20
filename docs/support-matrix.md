@@ -46,5 +46,5 @@ row:
 Rancher and RKE2 minor updates still wait for review; the check catches an incompatible pairing,
 not a breaking change in the release itself.
 
-Checked on 17 December 2026: Rancher 2.15 (from 2.15.5) and 2.16 (from 2.16.1), Harvester 1.9.
+Checked on 17 December 2026: Rancher 2.16 (from 2.15.5) and 2.16 (from 2.16.1), Harvester 1.9.
 SUSE has published no Harvester 1.10 matrix yet.

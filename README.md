@@ -14,7 +14,7 @@ so your afternoon goes to the feature you came for.
 
 **Out of the box**, `./manage.sh deploy` gives you:
 
-- **Rancher 2.15 on RKE2** (Kubernetes v1.36) with cert-manager, at `rancher.<ip>.sslip.io` or a
+- **Rancher 2.16 on RKE2** (Kubernetes v1.36) with cert-manager, at `rancher.<ip>.sslip.io` or a
   name you choose, with a self-signed or Let's Encrypt certificate. No DNS to set up.
 - **Liz, the Rancher AI Assistant:** agent, MCP server and UI extension. Pick an LLM in the UI
   and ask about your clusters.
@@ -41,7 +41,7 @@ flowchart LR
 
   subgraph host["One Linux host: your own, EC2 via OpenTofu, or a Lima VM"]
     subgraph mgmt["RKE2 management cluster"]
-      rancher["Rancher 2.15<br/>cert-manager, Fleet"]
+      rancher["Rancher 2.16<br/>cert-manager, Fleet"]
       ai["Rancher AI<br/>agent, MCP server, UI"]
       turtles["Rancher Turtles<br/>CAPRKE2, CAPD, CAPA"]
       helm["Helm presets<br/>Monitoring, Longhorn, ..."]

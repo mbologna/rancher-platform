@@ -28,7 +28,7 @@ rancher_distribution: community
 # Rancher installs Turtles itself (2.15.2: Turtles v0.27.2, core CAPI v1.13.3). The one Rancher pin:
 # fleet/scripts/sync-providers.py derives the fleet/platform/ pins from it.
 # renovate: datasource=helm depName=rancher registryUrl=https://releases.rancher.com/server-charts/stable
-rancher_version: "2.15.3"
+rancher_version: "2.16.0"
 # The Rancher Prime release deployed with rancher_distribution: prime; Prime has patch releases
 # that the community repository does not.
 # renovate: datasource=helm depName=rancher registryUrl=https://charts.rancher.com/server-charts/prime
