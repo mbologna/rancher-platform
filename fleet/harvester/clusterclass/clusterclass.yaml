@@ -7,7 +7,8 @@
 # the VM network may not reach. Without them CAPHV sets each node's provider ID and removes the
 # uninitialized taint itself.
 # Nodes install RKE2 from its release tarball (CAPRKE2's airGapped path, fed by preRKE2Commands),
-# so images need no package repositories; under SELinux RKE2 then runs without its policy.
+# so images need no package repositories; under SELinux RKE2 then runs without its policy. With
+# sccRegistrationSecretName they register with SUSE Customer Center and install RKE2 from RPMs.
 ---
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: ClusterClass
@@ -126,6 +127,13 @@ spec:
           type: boolean
           default: false
           description: Run RKE2's Harvester cloud provider and CSI driver, configured from cloudConfigSecretName.
+    - name: sccRegistrationSecretName
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: string
+          default: ""
+          description: Secret in the Cluster's namespace whose regcode key registers SUSE nodes with SUSE Customer Center before RKE2 installs from RPMs; empty installs RKE2 from its tarball.
     - name: cloudConfigSecretName
       required: false
       schema:
@@ -342,7 +350,32 @@ spec:
               path: /spec/template/spec/serverConfig/cni
               valueFrom:
                 variable: cni
+    # An empty file list for the patches below to append to; CAPRKE2 omits it when empty, so it
+    # changes nothing on its own.
+    - name: files
+      definitions:
+        - selector:
+            apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+            kind: RKE2ControlPlaneTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/files
+              value: []
+        - selector:
+            apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+            kind: RKE2ConfigTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/files
+              value: []
     - name: rke2Tarball
+      enabledIf: '{{ if not .sccRegistrationSecretName }}true{{ end }}'
       definitions:
         - selector:
             apiVersion: controlplane.cluster.x-k8s.io/v1beta2
@@ -390,28 +423,32 @@ spec:
               path: /spec/template/spec/serverConfig/cloudProviderName
               value: harvester
             - op: add
-              path: /spec/template/spec/files
+              path: /spec/template/spec/files/-
               valueFrom:
                 template: |
-                  - path: /var/lib/rancher/rke2/etc/config-files/cloud-provider-config
-                    permissions: "0600"
-                    contentFrom:
-                      secret:
-                        name: {{ .cloudConfigSecretName }}
-                        key: cloud-config
-                  - path: /var/lib/rancher/rke2/server/manifests/harvester-cloud-provider-config.yaml
-                    permissions: "0600"
-                    content: |
-                      apiVersion: helm.cattle.io/v1
-                      kind: HelmChartConfig
-                      metadata:
-                        name: harvester-cloud-provider
-                        namespace: kube-system
-                      spec:
-                        valuesContent: |-
-                          global:
-                            cattle:
-                              clusterName: {{ .builtin.cluster.name }}
+                  path: /var/lib/rancher/rke2/etc/config-files/cloud-provider-config
+                  permissions: "0600"
+                  contentFrom:
+                    secret:
+                      name: {{ .cloudConfigSecretName }}
+                      key: cloud-config
+            - op: add
+              path: /spec/template/spec/files/-
+              valueFrom:
+                template: |
+                  path: /var/lib/rancher/rke2/server/manifests/harvester-cloud-provider-config.yaml
+                  permissions: "0600"
+                  content: |
+                    apiVersion: helm.cattle.io/v1
+                    kind: HelmChartConfig
+                    metadata:
+                      name: harvester-cloud-provider
+                      namespace: kube-system
+                    spec:
+                      valuesContent: |-
+                        global:
+                          cattle:
+                            clusterName: {{ .builtin.cluster.name }}
         - selector:
             apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
             kind: RKE2ConfigTemplate
@@ -421,19 +458,117 @@ spec:
                   - default-worker
           jsonPatches:
             - op: add
-              path: /spec/template/spec/files
+              path: /spec/template/spec/files/-
               valueFrom:
                 template: |
-                  - path: /var/lib/rancher/rke2/etc/config-files/cloud-provider-config
-                    permissions: "0600"
-                    contentFrom:
-                      secret:
-                        name: {{ .cloudConfigSecretName }}
-                        key: cloud-config
-                  - path: /etc/rancher/rke2/config.yaml.d/50-harvester-cloud-provider.yaml
-                    permissions: "0600"
-                    content: |
-                      cloud-provider-name: harvester
+                  path: /var/lib/rancher/rke2/etc/config-files/cloud-provider-config
+                  permissions: "0600"
+                  contentFrom:
+                    secret:
+                      name: {{ .cloudConfigSecretName }}
+                      key: cloud-config
+            - op: add
+              path: /spec/template/spec/files/-
+              value:
+                path: /etc/rancher/rke2/config.yaml.d/50-harvester-cloud-provider.yaml
+                permissions: "0600"
+                content: |
+                  cloud-provider-name: harvester
+    # Registered nodes install RKE2 from its RPMs, with the rke2-selinux policy, and deregister
+    # when their VM powers off (CAPI deletes a machine by stopping its VM), not when it reboots.
+    - name: sccRegistration
+      enabledIf: '{{ if .sccRegistrationSecretName }}true{{ end }}'
+      definitions:
+        - selector:
+            apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+            kind: RKE2ControlPlaneTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/files/-
+              valueFrom:
+                template: |
+                  path: /var/lib/rancher/scc/regcode
+                  permissions: "0600"
+                  contentFrom:
+                    secret:
+                      name: {{ .sccRegistrationSecretName }}
+                      key: regcode
+            - op: add
+              path: /spec/template/spec/files/-
+              value:
+                path: /etc/systemd/system/scc-deregister.service
+                permissions: "0644"
+                content: |
+                  [Unit]
+                  Description=Deregister from SUSE Customer Center when the machine powers off
+                  Wants=network-online.target
+                  After=network-online.target
+
+                  [Service]
+                  Type=oneshot
+                  RemainAfterExit=yes
+                  ExecStart=/bin/true
+                  ExecStop=/bin/sh -c 'systemctl list-jobs | grep -qE "(poweroff|halt)\\.target" && SUSEConnect --de-register || true'
+
+                  [Install]
+                  WantedBy=multi-user.target
+            - op: replace
+              path: /spec/template/spec/agentConfig/airGapped
+              value: false
+            - op: add
+              path: /spec/template/spec/preRKE2Commands
+              value:
+                - SUSEConnect --status | grep -q '"status":"Registered"' || SUSEConnect --regcode "$(cat /var/lib/rancher/scc/regcode)"
+                - systemctl daemon-reload
+                - systemctl enable --now scc-deregister.service
+        - selector:
+            apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+            kind: RKE2ConfigTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/files/-
+              valueFrom:
+                template: |
+                  path: /var/lib/rancher/scc/regcode
+                  permissions: "0600"
+                  contentFrom:
+                    secret:
+                      name: {{ .sccRegistrationSecretName }}
+                      key: regcode
+            - op: add
+              path: /spec/template/spec/files/-
+              value:
+                path: /etc/systemd/system/scc-deregister.service
+                permissions: "0644"
+                content: |
+                  [Unit]
+                  Description=Deregister from SUSE Customer Center when the machine powers off
+                  Wants=network-online.target
+                  After=network-online.target
+
+                  [Service]
+                  Type=oneshot
+                  RemainAfterExit=yes
+                  ExecStart=/bin/true
+                  ExecStop=/bin/sh -c 'systemctl list-jobs | grep -qE "(poweroff|halt)\\.target" && SUSEConnect --de-register || true'
+
+                  [Install]
+                  WantedBy=multi-user.target
+            - op: replace
+              path: /spec/template/spec/agentConfig/airGapped
+              value: false
+            - op: add
+              path: /spec/template/spec/preRKE2Commands
+              value:
+                - SUSEConnect --status | grep -q '"status":"Registered"' || SUSEConnect --regcode "$(cat /var/lib/rancher/scc/regcode)"
+                - systemctl daemon-reload
+                - systemctl enable --now scc-deregister.service
 ---
 apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
 kind: HarvesterClusterTemplate

@@ -134,8 +134,9 @@
   when: capi_providers_harvester_enabled | bool
 
 # The harvester-rke2 ClusterClass reads these Secrets in the Cluster's namespace: the kubeconfig
-# CAPHV uses, and the one for the clusters' cloud provider and CSI driver (harvesterCloudProvider).
-- name: Store the Harvester kubeconfigs
+# CAPHV uses, the one for the clusters' cloud provider and CSI driver (harvesterCloudProvider), and
+# the SCC registration code for SUSE nodes (sccRegistrationSecretName).
+- name: Store the Harvester Secrets
   kubernetes.core.k8s:
     definition:
       apiVersion: v1
@@ -148,6 +149,7 @@
   loop:
     - {name: harvester-identity, key: kubeconfig, value: "{{ capi_harvester_kubeconfig | default('') }}"}
     - {name: harvester-cloud-config, key: cloud-config, value: "{{ capi_harvester_cloud_config | default('') }}"}
+    - {name: scc-registration, key: regcode, value: "{{ capi_scc_regcode | default('') }}"}
   loop_control:
     label: "{{ item.name }}"
   no_log: true

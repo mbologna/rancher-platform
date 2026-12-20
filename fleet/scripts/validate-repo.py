@@ -228,6 +228,8 @@ for path, resource in resources:
                     f"{reference.get('kind')}/{reference.get('name')}"
                 )
         variable_names = {item["name"] for item in spec.get("variables", [])}
+        # Paths that earlier add patches create, per template; CAPI applies patches in order.
+        added_paths = set()
         for patch in spec.get("patches", []):
             for definition in patch.get("definitions", []):
                 selector = definition["selector"]
@@ -261,6 +263,9 @@ for path, resource in resources:
                         parts = operation["path"].split("/")[1:]
                         if operation["op"] == "add":
                             parts = parts[:-1]
+                            added_paths.add((template["name"], operation["path"]))
+                        if (template["name"], "/" + "/".join(parts)) in added_paths:
+                            continue
                         try:
                             for part in parts:
                                 part = part.replace("~1", "/").replace("~0", "~")

@@ -155,6 +155,7 @@ Set these in `secrets.yml`. Encrypt the file with `ansible-vault` if it holds cl
 | `capa_aws_access_key_id`, `capa_aws_secret_access_key` | AWS keys for CAPA, stored as the `capa-credentials` and `cluster-identity` Secrets; setting them enables the AWS provider. |
 | `capi_harvester_kubeconfig` | A kubeconfig for a Harvester cluster, stored as the `harvester-identity` Secret in `default`; setting it enables the Harvester provider ([Harvester](../fleet/README.md#harvester)). |
 | `capi_harvester_cloud_config` | The kubeconfig for the clusters' Harvester cloud provider and CSI driver, stored as the `harvester-cloud-config` Secret in `default`. |
+| `capi_scc_regcode` | An SCC registration code for the Harvester clusters' nodes, stored as the `scc-registration` Secret in `default`. |
 | `registry_cache_dockerhub_username`, `registry_cache_dockerhub_password` | Docker Hub account for the image cache; an access token works as the password. |
 | `rke2_etcd_s3_access_key`, `rke2_etcd_s3_secret_key` | S3 keys for etcd snapshot uploads. |
 | `rke2_token` | The RKE2 cluster token, which a rebuilt host needs to restore the old cluster's snapshots ([Snapshots and restore](snapshots.md#restore-on-a-rebuilt-host)). Unset, the other nodes of a [multi-node](multi-node.md) cluster read it from the first server. |
