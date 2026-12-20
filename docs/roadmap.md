@@ -21,8 +21,7 @@ going.
 ## Cluster API and Turtles
 
 - [#142](https://github.com/mbologna/rancher-platform/issues/142) Add providers and
-  ClusterClasses for Azure, GCP and vSphere. Harvester is done; its cloud provider and CSI
-  driver are not installed yet.
+  ClusterClasses for Azure, GCP and vSphere. Harvester is done.
 - [#144](https://github.com/mbologna/rancher-platform/issues/144) Test a workload cluster upgrade
   through its ClusterClass.
 - [#145](https://github.com/mbologna/rancher-platform/issues/145) Live-test the EKS example

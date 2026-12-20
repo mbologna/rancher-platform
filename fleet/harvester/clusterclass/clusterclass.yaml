@@ -2,11 +2,13 @@
 # Adapted from CAPHV's harvester-rke2 class (release assets); CAPHV serves v1beta1 templates.
 # Nodes boot a cloud image; the control plane endpoint is a Harvester load balancer whose address
 # comes from loadBalancerIpPool, else from DHCP. The Harvester cloud provider and CSI driver are
-# not installed (no updateCloudProviderConfig), so LoadBalancer Services and Harvester volumes are
-# unavailable in the cluster; CAPHV itself sets each node's provider ID and removes the
-# uninitialized taint.
+# optional (harvesterCloudProvider): RKE2 bundles both and reads their kubeconfig from a Secret the
+# user provides, because CAPHV's updateCloudProviderConfig writes the Harvester VIP into it, which
+# the VM network may not reach. Without them CAPHV sets each node's provider ID and removes the
+# uninitialized taint itself.
 # Nodes install RKE2 from its release tarball (CAPRKE2's airGapped path, fed by preRKE2Commands),
-# so images need no package repositories; under SELinux RKE2 then runs without its policy.
+# so images need no package repositories; under SELinux RKE2 then runs without its policy. With
+# sccRegistrationSecretName they register with SUSE Customer Center and install RKE2 from RPMs.
 ---
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: ClusterClass
@@ -118,6 +120,27 @@ spec:
           default: "calico"
           enum: ["calico", "canal", "cilium"]
           description: RKE2 CNI.
+    - name: harvesterCloudProvider
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: boolean
+          default: false
+          description: Run RKE2's Harvester cloud provider and CSI driver, configured from cloudConfigSecretName.
+    - name: sccRegistrationSecretName
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: string
+          default: ""
+          description: Secret in the Cluster's namespace whose regcode key registers SUSE nodes with SUSE Customer Center before RKE2 installs from RPMs; empty installs RKE2 from its tarball.
+    - name: cloudConfigSecretName
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: string
+          default: "harvester-cloud-config"
+          description: Secret in the Cluster's namespace whose cloud-config key is a kubeconfig for the cloud provider.
   patches:
     - name: vmNetwork
       definitions:
@@ -327,7 +350,32 @@ spec:
               path: /spec/template/spec/serverConfig/cni
               valueFrom:
                 variable: cni
+    # An empty file list for the patches below to append to; CAPRKE2 omits it when empty, so it
+    # changes nothing on its own.
+    - name: files
+      definitions:
+        - selector:
+            apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+            kind: RKE2ControlPlaneTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/files
+              value: []
+        - selector:
+            apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+            kind: RKE2ConfigTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/files
+              value: []
     - name: rke2Tarball
+      enabledIf: '{{ if not .sccRegistrationSecretName }}true{{ end }}'
       definitions:
         - selector:
             apiVersion: controlplane.cluster.x-k8s.io/v1beta2
@@ -359,6 +407,168 @@ spec:
                   - curl -sfL https://get.rke2.io -o /opt/install.sh
                   - curl -sfL https://github.com/rancher/rke2/releases/download/{{ urlquery .builtin.machineDeployment.version }}/rke2.linux-amd64.tar.gz -o /opt/rke2-artifacts/rke2.linux-amd64.tar.gz
                   - curl -sfL https://github.com/rancher/rke2/releases/download/{{ urlquery .builtin.machineDeployment.version }}/sha256sum-amd64.txt -o /opt/rke2-artifacts/sha256sum-amd64.txt
+    # RKE2 deploys its bundled harvester-cloud-provider and harvester-csi-driver charts when the
+    # servers run with cloud-provider-name harvester; the charts read the cloud-config from the
+    # node. The cluster name prefixes the load balancers the cloud provider creates on Harvester.
+    - name: harvesterCloudProvider
+      enabledIf: '{{ if .harvesterCloudProvider }}true{{ end }}'
+      definitions:
+        - selector:
+            apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+            kind: RKE2ControlPlaneTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: replace
+              path: /spec/template/spec/serverConfig/cloudProviderName
+              value: harvester
+            - op: add
+              path: /spec/template/spec/files/-
+              valueFrom:
+                template: |
+                  path: /var/lib/rancher/rke2/etc/config-files/cloud-provider-config
+                  permissions: "0600"
+                  contentFrom:
+                    secret:
+                      name: {{ .cloudConfigSecretName }}
+                      key: cloud-config
+            - op: add
+              path: /spec/template/spec/files/-
+              valueFrom:
+                template: |
+                  path: /var/lib/rancher/rke2/server/manifests/harvester-cloud-provider-config.yaml
+                  permissions: "0600"
+                  content: |
+                    apiVersion: helm.cattle.io/v1
+                    kind: HelmChartConfig
+                    metadata:
+                      name: harvester-cloud-provider
+                      namespace: kube-system
+                    spec:
+                      valuesContent: |-
+                        global:
+                          cattle:
+                            clusterName: {{ .builtin.cluster.name }}
+        - selector:
+            apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+            kind: RKE2ConfigTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/files/-
+              valueFrom:
+                template: |
+                  path: /var/lib/rancher/rke2/etc/config-files/cloud-provider-config
+                  permissions: "0600"
+                  contentFrom:
+                    secret:
+                      name: {{ .cloudConfigSecretName }}
+                      key: cloud-config
+            - op: add
+              path: /spec/template/spec/files/-
+              value:
+                path: /etc/rancher/rke2/config.yaml.d/50-harvester-cloud-provider.yaml
+                permissions: "0600"
+                content: |
+                  cloud-provider-name: harvester
+    # Registered nodes install RKE2 from its RPMs, with the rke2-selinux policy, and deregister
+    # when their VM powers off (CAPI deletes a machine by stopping its VM), not when it reboots.
+    - name: sccRegistration
+      enabledIf: '{{ if .sccRegistrationSecretName }}true{{ end }}'
+      definitions:
+        - selector:
+            apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+            kind: RKE2ControlPlaneTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/files/-
+              valueFrom:
+                template: |
+                  path: /var/lib/rancher/scc/regcode
+                  permissions: "0600"
+                  contentFrom:
+                    secret:
+                      name: {{ .sccRegistrationSecretName }}
+                      key: regcode
+            - op: add
+              path: /spec/template/spec/files/-
+              value:
+                path: /etc/systemd/system/scc-deregister.service
+                permissions: "0644"
+                content: |
+                  [Unit]
+                  Description=Deregister from SUSE Customer Center when the machine powers off
+                  Wants=network-online.target
+                  After=network-online.target
+
+                  [Service]
+                  Type=oneshot
+                  RemainAfterExit=yes
+                  ExecStart=/bin/true
+                  ExecStop=/bin/sh -c 'systemctl list-jobs | grep -qE "(poweroff|halt)\\.target" && SUSEConnect --de-register || true'
+
+                  [Install]
+                  WantedBy=multi-user.target
+            - op: replace
+              path: /spec/template/spec/agentConfig/airGapped
+              value: false
+            - op: add
+              path: /spec/template/spec/preRKE2Commands
+              value:
+                - SUSEConnect --status | grep -q '"status":"Registered"' || SUSEConnect --regcode "$(cat /var/lib/rancher/scc/regcode)"
+                - systemctl daemon-reload
+                - systemctl enable --now scc-deregister.service
+        - selector:
+            apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+            kind: RKE2ConfigTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/files/-
+              valueFrom:
+                template: |
+                  path: /var/lib/rancher/scc/regcode
+                  permissions: "0600"
+                  contentFrom:
+                    secret:
+                      name: {{ .sccRegistrationSecretName }}
+                      key: regcode
+            - op: add
+              path: /spec/template/spec/files/-
+              value:
+                path: /etc/systemd/system/scc-deregister.service
+                permissions: "0644"
+                content: |
+                  [Unit]
+                  Description=Deregister from SUSE Customer Center when the machine powers off
+                  Wants=network-online.target
+                  After=network-online.target
+
+                  [Service]
+                  Type=oneshot
+                  RemainAfterExit=yes
+                  ExecStart=/bin/true
+                  ExecStop=/bin/sh -c 'systemctl list-jobs | grep -qE "(poweroff|halt)\\.target" && SUSEConnect --de-register || true'
+
+                  [Install]
+                  WantedBy=multi-user.target
+            - op: replace
+              path: /spec/template/spec/agentConfig/airGapped
+              value: false
+            - op: add
+              path: /spec/template/spec/preRKE2Commands
+              value:
+                - SUSEConnect --status | grep -q '"status":"Registered"' || SUSEConnect --regcode "$(cat /var/lib/rancher/scc/regcode)"
+                - systemctl daemon-reload
+                - systemctl enable --now scc-deregister.service
 ---
 apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
 kind: HarvesterClusterTemplate

@@ -60,7 +60,11 @@ Live-tested on 17 October 2026: the Docker and AWS RKE2 examples reached `Availa
 imported into Rancher. On 17 December 2026 the Docker k3s example did the same, and a pod ran
 on it. On 18 December 2026 the `harvester-rke2` class, with the example's settings and SLES 16.0
 nodes, built a cluster on Harvester 1.9.1 under Rancher Prime 2.15.5 that reached `Available`,
-was imported, and ran a pod. The EKS example has not been live-tested.
+was imported, and ran a pod. On 19 December 2026, with `harvesterCloudProvider`, a `LoadBalancer`
+Service got a Harvester load balancer from an IPPool and served a file from a `harvester` volume;
+the cluster then rolled all machines to a new node size, scaled to three control plane nodes and
+two workers and back, and was deleted (after the CAPRKE2 restart below). The EKS example has not
+been live-tested.
 
 ## Quick start
 
@@ -213,12 +217,42 @@ Harvester RKE2 (`harvester-rke2`) variables:
 | `identitySecretName` | `harvester-identity` | Secret with the Harvester kubeconfig, in the cluster's namespace |
 | `loadBalancerIpPool` | empty | Harvester IPPool for the control plane endpoint; empty uses DHCP |
 | `cni` | `calico` | RKE2 CNI |
+| `harvesterCloudProvider` | `false` | Run the Harvester cloud provider and CSI driver |
+| `cloudConfigSecretName` | `harvester-cloud-config` | Secret with their kubeconfig, key `cloud-config`, in the cluster's namespace |
+| `sccRegistrationSecretName` | empty | Secret with an SCC registration code, key `regcode`; nodes register and install RKE2 from RPMs |
 
 Nodes install RKE2 from its release tarball through CAPRKE2's air-gapped path, so the image
 needs no package repositories. On an image with SELinux enforcing, such as SLES 16.0, RKE2 then
-runs without its SELinux policy. The class installs neither the Harvester cloud provider nor
-its CSI driver: CAPHV sets each node's provider ID itself, and the cluster has no `LoadBalancer`
-Services or Harvester volumes. The pinned CAPHV release lists Harvester 1.7 and 1.8 as supported.
+runs without its SELinux policy. With `sccRegistrationSecretName`, each node registers with SUSE
+Customer Center first (`SUSEConnect`, with the code from the Secret's `regcode` key) and installs
+RKE2 from its RPMs, `rke2-selinux` included. A systemd unit deregisters the node when its VM
+powers off, which is how CAPI deletes a machine, so replaced nodes do not stay registered; a
+reboot keeps the registration. Every node counts against the subscription while it exists.
+
+With `harvesterCloudProvider: true` the servers run with `cloud-provider-name: harvester`, and RKE2
+deploys the Harvester cloud provider and CSI driver it bundles. `LoadBalancer` Services then get
+Harvester load balancers, named after the cluster, and the `harvester` StorageClass gives
+volumes on Harvester's storage. Both read a kubeconfig that every node gets from the
+`cloudConfigSecretName` Secret (key `cloud-config`), whose current context sets the Harvester
+namespace of the cluster's VMs. Bind its user to Harvester's `harvesterhci.io:cloudprovider` and
+`harvesterhci.io:csi-driver` ClusterRoles. CAPHV can generate such a kubeconfig
+(`updateCloudProviderConfig`), but it writes Harvester's VIP into it, which the VM network may not
+reach; this class leaves that option unused. A Service takes an address from an IPPool with the
+annotation `cloudprovider.harvesterhci.io/ipam: pool`; the default asks DHCP on Harvester's
+management network. Without the cloud provider, CAPHV sets each node's provider ID itself, and
+the cluster has neither. The default node size, 2 vCPUs and 4 GiB, is too small once the cloud
+provider and CSI driver run: a single control plane node reached a load average of 19 and
+answered only some API requests. Give the nodes at least 4 vCPUs and 8 GiB. Deleting a cluster
+leaves on Harvester the load balancers and volumes its cloud provider and CSI driver created:
+delete the cluster's `LoadBalancer` Services and PersistentVolumeClaims first, or remove them on
+Harvester afterwards.
+
+A control plane rollout or scale-down can stop with `Failed to move leadership to candidate
+machine` in the `rke2-control-plane-controller-manager` log: CAPRKE2 caches an etcd client
+certificate per cluster for a day and keeps using it after a cluster of the same name and
+namespace is recreated ([rancher/cluster-api-provider-rke2#919][caprke2-919], fixed from
+CAPRKE2 v0.26.0, newer than the release the pinned Turtles installs). Restarting the controller
+clears it: `kubectl -n rke2-control-plane-system rollout restart deploy/rke2-control-plane-controller-manager`. The pinned CAPHV release lists Harvester 1.7 and 1.8 as supported.
 
 The pinned CAPHV release can mark a `HarvesterMachine` ready without the `status.initialization.provisioned`
 field that CAPI's `v1beta2` contract reads. This happens when the VM's address appears only after
@@ -322,3 +356,4 @@ migration.
 [yq]: https://github.com/mikefarah/yq
 [k3s-provider]: https://github.com/k3s-io/cluster-api-k3s
 [caphv]: https://github.com/harvester/cluster-api-provider-harvester
+[caprke2-919]: https://github.com/rancher/cluster-api-provider-rke2/issues/919
