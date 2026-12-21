@@ -21,7 +21,8 @@
         "/^fleet/platform/k3s-providers\\.yaml$/",
         "/^fleet/platform/harvester-provider\\.yaml$/",
         "/^fleet/clusters/.*\\/cluster\\.yaml$/",
-        "/^fleet/harvester/example/cluster\\.yaml$/"
+        "/^fleet/harvester/example/cluster\\.yaml$/",
+        "/^fleet/harvester/clusterclass/clusterclass\\.yaml$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s+(?:# chart-version:|version:) (?<currentValue>\\S+)"
