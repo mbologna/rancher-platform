@@ -251,25 +251,19 @@ leaves on Harvester the load balancers and volumes its cloud provider and CSI dr
 delete the cluster's `LoadBalancer` Services and PersistentVolumeClaims first, or remove them on
 Harvester afterwards.
 
-A control plane rollout or scale-down can stop with `Failed to move leadership to candidate
-machine` in the `rke2-control-plane-controller-manager` log, on new clusters as well as recreated
-ones: CAPRKE2 fails to build its etcd client ([rancher/cluster-api-provider-rke2#919][caprke2-919],
-fixed from CAPRKE2 v0.26.0, newer than the release the pinned Turtles installs). Restarting the
-controller clears it: `kubectl -n rke2-control-plane-system rollout restart deploy/rke2-control-plane-controller-manager`.
+Two problems stop control plane rollouts and scale-downs; the CronJob
+`caphv-system/caphv-rollout-unstick`, which `harvester-provider.yaml` installs with the provider,
+clears both every two minutes:
 
-CAPHV takes the Cluster API failure domains from the Harvester nodes, their
-`topology.kubernetes.io/zone` labels if every node has one and their hostnames otherwise, and
-pins each VM to its machine's domain. Without zone labels each VM is pinned to one host: it
-cannot live-migrate, so Harvester cannot drain that host for maintenance or an upgrade. Label the
-Harvester nodes with zones of two or more hosts each; with three zones a three-node control plane
-still spreads across them. A machine keeps the domain it was created in, so roll existing
-machines afterwards (`spec.rolloutAfter` on the RKE2ControlPlane).
-
-A control plane rollout can also stall at `WaitingForPreTerminateHook`: the Harvester load
-balancer checks only that port 6443 accepts connections, so the outgoing server stays behind it
-after its etcd member is removed, and the requests it receives hang. CAPRKE2 then times out on
-about half its requests and cannot finish removing the machine. Stopping the outgoing VM on
-Harvester (`runStrategy: Halted`) takes it out of the load balancer; CAPI deletes it afterwards. The pinned CAPHV release lists Harvester 1.7 and 1.8 as supported.
+- CAPRKE2 fails to build its etcd client and logs `Failed to move leadership to candidate
+  machine` ([rancher/cluster-api-provider-rke2#919][caprke2-919], fixed from CAPRKE2 v0.26.0,
+  newer than the release the pinned Turtles installs). The CronJob restarts
+  `rke2-control-plane-controller-manager`, at most every five minutes.
+- A machine stays `Deleting` at `WaitingForPreTerminateHook`: the Harvester load balancer checks
+  only that port 6443 accepts connections, so it keeps the outgoing server after its etcd member
+  is removed, and requests sent to it hang. After three minutes the CronJob stops that VM on
+  Harvester (`runStrategy: Halted`), with the cluster's `harvester-identity` kubeconfig; CAPI
+  deletes it afterwards. The pinned CAPHV release lists Harvester 1.7 and 1.8 as supported.
 
 The pinned CAPHV release can mark a `HarvesterMachine` ready without the `status.initialization.provisioned`
 field that CAPI's `v1beta2` contract reads. This happens when the VM's address appears only after
