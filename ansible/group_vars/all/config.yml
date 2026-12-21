@@ -142,6 +142,13 @@ selinux_mode: "{{ 'enforcing' if rke2_selinux | bool else 'permissive' }}"
 rke2_selinux: "{{ host_os_micro }}"
 host_os_micro: "{{ host_os_id | default('') is match('sl-micro ') }}"
 
+# Reboot windows of transactional hosts (SUSE Linux Micro, Leap Micro), which install updates
+# nightly: the first server reboots from reboot_window_start (hour, UTC) for reboot_window_duration,
+# each further server reboot_window_spacing hours later, so only one reboots at a time.
+reboot_window_start: 3
+reboot_window_spacing: 1
+reboot_window_duration: "00:45"
+
 # Wipe RKE2/k3s/kind/k3d/Docker state before deploying. Destructive; use `./manage.sh reset`.
 reset: false
 

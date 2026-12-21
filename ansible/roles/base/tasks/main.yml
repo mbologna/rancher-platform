@@ -22,6 +22,25 @@
 - name: Collect service facts
   ansible.builtin.service_facts:
 
+# Transactional hosts install updates nightly (transactional-update.timer), and rebootmgr reboots
+# them into the new snapshot in one maintenance window that every host shares, so all servers of
+# a multi-node cluster rebooted at once and the cluster lost etcd quorum. Each server gets its own
+# window instead, in the order of the servers group.
+- name: Give each server its own reboot window
+  ansible.builtin.copy:
+    dest: /etc/rebootmgr/rebootmgr.conf.d/60-rancher-platform.conf
+    mode: "0644"
+    content: |
+      [rebootmgr]
+      strategy=maint-window
+      window-start=*-*-* {{ '%02d' | format(base_reboot_hour) }}:00:00
+      window-duration={{ reboot_window_duration }}
+  vars:
+    base_reboot_hour: >-
+      {{ (reboot_window_start + reboot_window_spacing * groups['servers'].index(inventory_hostname)) % 24 }}
+  when: base_transactional and 'rebootmgr.service' in ansible_facts.services
+  notify: Restart rebootmgr
+
 - name: Stop and disable the host firewall (RKE2 manages its own rules)
   ansible.builtin.systemd_service:
     name: "{{ item }}"
