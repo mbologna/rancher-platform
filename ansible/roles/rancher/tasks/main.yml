@@ -77,6 +77,23 @@
   retries: 30
   delay: 10
 
+# Rancher installs its admission webhook after the API answers, and the webhook vets every new
+# namespace and most cattle objects: until its pod is ready, those requests fail outright.
+- name: Wait for the Rancher webhook to become available
+  kubernetes.core.k8s_info:
+    kind: Deployment
+    name: rancher-webhook
+    namespace: cattle-system
+    wait: true
+    wait_condition:
+      type: Available
+      status: "True"
+    wait_timeout: 60
+  register: rancher_webhook
+  until: rancher_webhook.resources | default([]) | length > 0 # absent until Rancher installs it
+  retries: 20
+  delay: 15
+
 # Rancher fills server-url at the first UI login; until then it cannot import clusters.
 - name: Read the Rancher server URL
   kubernetes.core.k8s_info:
