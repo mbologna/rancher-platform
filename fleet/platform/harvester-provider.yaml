@@ -82,16 +82,33 @@ rules:
   - apiGroups: [infrastructure.cluster.x-k8s.io]
     resources: [harvesterclusters]
     verbs: [get, list]
-  - apiGroups: [""]
-    resources: [secrets]
-    resourceNames: [harvester-identity]
-    verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
   name: caphv-rollout-unstick
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: caphv-rollout-unstick}
+subjects: [{kind: ServiceAccount, name: caphv-rollout-unstick, namespace: caphv-system}]
+---
+# The Harvester kubeconfig, which the deploy stores in default (capi_harvester_kubeconfig); clusters
+# in another namespace need this Role and RoleBinding there too.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: caphv-rollout-unstick
+  namespace: default
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [harvester-identity]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: caphv-rollout-unstick
+  namespace: default
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: caphv-rollout-unstick}
 subjects: [{kind: ServiceAccount, name: caphv-rollout-unstick, namespace: caphv-system}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -136,10 +153,26 @@ spec:
         spec:
           serviceAccountName: caphv-rollout-unstick
           restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile: {type: RuntimeDefault}
+          volumes:
+            - name: tmp
+              emptyDir: {}
           containers:
             - name: unstick
               # renovate: datasource=docker depName=registry.rancher.com/rancher/shell
               image: registry.rancher.com/rancher/shell:v0.8.5
+              env:
+                - {name: HOME, value: /tmp}
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
               command: [bash, -c]
               args:
                 - |
