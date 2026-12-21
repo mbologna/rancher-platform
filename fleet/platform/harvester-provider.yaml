@@ -1,8 +1,9 @@
 # CAPHV, the Harvester infrastructure provider (harvester/cluster-api-provider-harvester).
 # The Turtles providers chart has none, so the Ansible capi_providers role applies this CAPIProvider
 # next to it once Harvester is configured. Renovate moves the version together with its URL.
-# The admission policy works around a CAPHV bug; remove it once a release sets
-# status.initialization.provisioned whenever it sets status.ready (fixed on its main branch).
+# The admission policy and the CronJob below work around CAPHV and CAPRKE2 bugs. Remove the policy
+# once a CAPHV release sets status.initialization.provisioned whenever it sets status.ready (fixed
+# on its main branch), and the CronJob's restart once CAPRKE2 fixes its etcd client.
 ---
 apiVersion: v1
 kind: Namespace
@@ -57,3 +58,152 @@ metadata:
   name: caphv-machine-provisioned
 spec:
   policyName: caphv-machine-provisioned
+---
+# Two problems stop control plane rollouts of Harvester clusters; this CronJob clears both every
+# two minutes. CAPRKE2 (rancher/cluster-api-provider-rke2#919, fixed in a release newer than the
+# pinned Turtles installs) can fail to build its etcd client and log "failed to move leadership":
+# a restart of its controller clears that, at most every five minutes. And the Harvester load
+# balancer checks only that port 6443 accepts connections, so it keeps an outgoing server whose
+# etcd member is gone, and CAPRKE2 cannot finish removing the machine: stopping the VM takes it out.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: caphv-rollout-unstick
+  namespace: caphv-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: caphv-rollout-unstick
+rules:
+  - apiGroups: [cluster.x-k8s.io]
+    resources: [machines]
+    verbs: [get, list]
+  - apiGroups: [infrastructure.cluster.x-k8s.io]
+    resources: [harvesterclusters]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: caphv-rollout-unstick
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: caphv-rollout-unstick}
+subjects: [{kind: ServiceAccount, name: caphv-rollout-unstick, namespace: caphv-system}]
+---
+# The Harvester kubeconfig, which the deploy stores in default (capi_harvester_kubeconfig); clusters
+# in another namespace need this Role and RoleBinding there too.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: caphv-rollout-unstick
+  namespace: default
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [harvester-identity]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: caphv-rollout-unstick
+  namespace: default
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: caphv-rollout-unstick}
+subjects: [{kind: ServiceAccount, name: caphv-rollout-unstick, namespace: caphv-system}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: caphv-rollout-unstick
+  namespace: rke2-control-plane-system
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, patch]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: caphv-rollout-unstick
+  namespace: rke2-control-plane-system
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: caphv-rollout-unstick}
+subjects: [{kind: ServiceAccount, name: caphv-rollout-unstick, namespace: caphv-system}]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: caphv-rollout-unstick
+  namespace: caphv-system
+spec:
+  schedule: "*/2 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 110
+      template:
+        spec:
+          serviceAccountName: caphv-rollout-unstick
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile: {type: RuntimeDefault}
+          volumes:
+            - name: tmp
+              emptyDir: {}
+          containers:
+            - name: unstick
+              # renovate: datasource=docker depName=registry.rancher.com/rancher/shell
+              image: registry.rancher.com/rancher/shell:v0.8.5
+              env:
+                - {name: HOME, value: /tmp}
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+              command: [bash, -c]
+              args:
+                - |
+                  set -euo pipefail
+                  now=$(date +%s)
+                  ns=rke2-control-plane-system deploy=rke2-control-plane-controller-manager
+                  if kubectl -n "$ns" get deployment "$deploy" >/dev/null 2>&1; then
+                    # The last restart, in seconds since the epoch; changing it restarts the pods.
+                    restarted=$(kubectl -n "$ns" get deployment "$deploy" \
+                      -o jsonpath='{.spec.template.metadata.annotations.caphv-rollout-unstick/restarted}')
+                    if [ $(( now - ${restarted:-0} )) -gt 300 ] && kubectl -n "$ns" logs "deployment/$deploy" \
+                        --since=3m 2>/dev/null | grep -qi 'failed to move leadership'; then
+                      kubectl -n "$ns" patch deployment "$deploy" --type merge -p \
+                        "{\"spec\":{\"template\":{\"metadata\":{\"annotations\":{\"caphv-rollout-unstick/restarted\":\"$now\"}}}}}"
+                      echo "restarted $deploy (CAPRKE2 #919)"
+                    fi
+                  fi
+                  kubectl get machines.cluster.x-k8s.io -A -o json | jq -r --argjson now "$now" '
+                    .items[] | select(.metadata.deletionTimestamp)
+                    | select(.spec.infrastructureRef.kind == "HarvesterMachine")
+                    | ((.status.conditions // []) | map(select(.type == "Deleting"
+                        and .reason == "WaitingForPreTerminateHook")) | first) as $c
+                    | select($c and ($now - ($c.lastTransitionTime | fromdate)) > 180)
+                    | "\(.metadata.namespace) \(.spec.infrastructureRef.name) \(.spec.clusterName)"' \
+                  | while read -r namespace machine cluster; do
+                      hc=$(kubectl -n "$namespace" get harvesterclusters -l "cluster.x-k8s.io/cluster-name=$cluster" -o json)
+                      target=$(jq -r '.items[0].spec.targetNamespace' <<<"$hc")
+                      secret=$(jq -r '.items[0].spec.identitySecret.name' <<<"$hc")
+                      secret_ns=$(jq -r '.items[0].spec.identitySecret.namespace' <<<"$hc")
+                      kubectl -n "$secret_ns" get secret "$secret" -o jsonpath='{.data.kubeconfig}' | base64 -d > /tmp/harvester
+                      KUBECONFIG=/tmp/harvester kubectl -n "$target" patch vm "$machine" --type merge \
+                        -p '{"spec":{"runStrategy":"Halted"}}'
+                      echo "stopped VM $target/$machine of $namespace/$cluster (load balancer stall)"
+                    done
