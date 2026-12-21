@@ -220,6 +220,7 @@ Harvester RKE2 (`harvester-rke2`) variables:
 | `harvesterCloudProvider` | `false` | Run the Harvester cloud provider and CSI driver |
 | `cloudConfigSecretName` | `harvester-cloud-config` | Secret with their kubeconfig, key `cloud-config`, in the cluster's namespace |
 | `sccRegistrationSecretName` | empty | Secret with an SCC registration code, key `regcode`; nodes register and install RKE2 from RPMs |
+| `osUpdates` | `false` | With `sccRegistrationSecretName`: install SUSE patches nightly and reboot nodes one at a time with kured |
 
 Nodes install RKE2 from its release tarball through CAPRKE2's air-gapped path, so the image
 needs no package repositories. On an image with SELinux enforcing, such as SLES 16.0, RKE2 then
@@ -228,6 +229,13 @@ Customer Center first (`SUSEConnect`, with the code from the Secret's `regcode` 
 RKE2 from its RPMs, `rke2-selinux` included. A systemd unit deregisters the node when its VM
 powers off, which is how CAPI deletes a machine, so replaced nodes do not stay registered; a
 reboot keeps the registration. Every node counts against the subscription while it exists.
+
+With `osUpdates` as well, every node installs SUSE patches nightly (`zypper-patch.timer`, from
+02:00 UTC with up to an hour's random delay); RKE2 comes from Rancher's repository and keeps its
+version. kured, which RKE2 deploys from a HelmChart on the servers, reboots a node that needs it
+(`zypper needs-rebooting`) between 03:00 and 07:00 UTC, one node at a time, after draining it;
+after a 30-minute drain it reboots anyway, so a single-node cluster is not held up by disruption
+budgets.
 
 With `harvesterCloudProvider: true` the servers run with `cloud-provider-name: harvester`, and RKE2
 deploys the Harvester cloud provider and CSI driver it bundles. On nodes where RKE2 runs with
