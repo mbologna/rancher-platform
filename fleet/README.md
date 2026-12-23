@@ -221,6 +221,7 @@ Harvester RKE2 (`harvester-rke2`) variables:
 | `cloudConfigSecretName` | `harvester-cloud-config` | Secret with their kubeconfig, key `cloud-config`, in the cluster's namespace |
 | `sccRegistrationSecretName` | empty | Secret with an SCC registration code, key `regcode`; nodes register and install RKE2 from RPMs |
 | `osUpdates` | `false` | With `sccRegistrationSecretName`: install SUSE patches nightly and reboot nodes one at a time with kured |
+| `registryMirrors` | empty | containerd registry mirrors, as `mirrors` in RKE2's `registries.yaml` |
 | `nodeSetupSecretName` | empty | Secret with a script, key `setup`, that every node runs once after RKE2 starts |
 
 Nodes install RKE2 from its release tarball through CAPRKE2's air-gapped path, so the image
@@ -237,6 +238,10 @@ version. kured, which RKE2 deploys from a HelmChart on the servers, reboots a no
 (`zypper needs-rebooting`) between 03:00 and 07:00 UTC, one node at a time, after draining it;
 after a 30-minute drain it reboots anyway, so a single-node cluster is not held up by disruption
 budgets.
+
+With `registryMirrors`, such as `{docker.io: {endpoint: ["http://cache.example:5001"]}}`, every
+node writes the mirrors to RKE2's `registries.yaml`; containerd pulls through a mirror, a
+pull-through cache for example, and from the registry itself when the mirror fails.
 
 With `nodeSetupSecretName`, every node writes the Secret's `setup` key to
 `/var/lib/rancher/node-setup` and runs it once, as root, after RKE2 starts: a place for what a site
