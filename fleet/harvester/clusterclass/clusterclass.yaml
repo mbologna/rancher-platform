@@ -141,6 +141,31 @@ spec:
           type: boolean
           default: false
           description: With sccRegistrationSecretName, install SUSE patches nightly and let kured reboot nodes one at a time.
+    - name: nodeSetupSecretName
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: string
+          default: ""
+          description: Secret in the Cluster's namespace whose setup key is a script every node runs once, after RKE2 starts.
+    - name: registryMirrors
+      required: false
+      schema:
+        openAPIV3Schema:
+          type: object
+          default: {}
+          description: "Registry mirrors for containerd, as mirrors in RKE2's registries.yaml, for example {docker.io: {endpoint: [http://cache:5001]}}."
+          additionalProperties:
+            type: object
+            properties:
+              endpoint:
+                type: array
+                items:
+                  type: string
+              rewrite:
+                type: object
+                additionalProperties:
+                  type: string
     - name: cloudConfigSecretName
       required: false
       schema:
@@ -794,6 +819,84 @@ spec:
             - op: add
               path: /spec/template/spec/postRKE2Commands/-
               value: systemctl enable --now zypper-patch.timer
+    # A site's own node setup (agents, extra configuration): a script from a Secret that every node
+    # runs once, after RKE2 starts. A failing script is logged and does not fail the node.
+    - name: nodeSetup
+      enabledIf: '{{ if .nodeSetupSecretName }}true{{ end }}'
+      definitions:
+        - selector:
+            apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+            kind: RKE2ControlPlaneTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/files/-
+              valueFrom:
+                template: |
+                  path: /var/lib/rancher/node-setup
+                  permissions: "0700"
+                  contentFrom:
+                    secret:
+                      name: {{ .nodeSetupSecretName }}
+                      key: setup
+            - op: add
+              path: /spec/template/spec/postRKE2Commands/-
+              value: /var/lib/rancher/node-setup || echo "node setup failed with exit code $?"
+        - selector:
+            apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+            kind: RKE2ConfigTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/files/-
+              valueFrom:
+                template: |
+                  path: /var/lib/rancher/node-setup
+                  permissions: "0700"
+                  contentFrom:
+                    secret:
+                      name: {{ .nodeSetupSecretName }}
+                      key: setup
+            - op: add
+              path: /spec/template/spec/postRKE2Commands/-
+              value: /var/lib/rancher/node-setup || echo "node setup failed with exit code $?"
+    # Registry mirrors, such as a pull-through cache: containerd pulls through them and falls back
+    # to the registry itself when they fail.
+    - name: registryMirrors
+      enabledIf: '{{ if .registryMirrors }}true{{ end }}'
+      definitions:
+        - selector:
+            apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+            kind: RKE2ControlPlaneTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/privateRegistriesConfig
+              value: {}
+            - op: add
+              path: /spec/template/spec/privateRegistriesConfig/mirrors
+              valueFrom:
+                variable: registryMirrors
+        - selector:
+            apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+            kind: RKE2ConfigTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/privateRegistriesConfig
+              value: {}
+            - op: add
+              path: /spec/template/spec/privateRegistriesConfig/mirrors
+              valueFrom:
+                variable: registryMirrors
 ---
 apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
 kind: HarvesterClusterTemplate
