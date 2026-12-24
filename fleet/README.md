@@ -292,7 +292,11 @@ clears both every two minutes:
   only that port 6443 accepts connections, so it keeps the outgoing server after its etcd member
   is removed, and requests sent to it hang. After three minutes the CronJob stops that VM on
   Harvester (`runStrategy: Halted`), with the cluster's `harvester-identity` kubeconfig; CAPI
-  deletes it afterwards. The pinned CAPHV release lists Harvester 1.7 and 1.8 as supported.
+  deletes it afterwards. It first checks, through the cluster's `<cluster>-kubeconfig` and an etcd
+  pod on another server, that the server has left etcd, and keeps the VM otherwise: a one-server
+  control plane has two etcd members while its replacement joins, and stopping the outgoing
+  server before CAPRKE2 removes its member leaves etcd without quorum. For that, its Role reads
+  Secrets by name in the clusters' namespace. The pinned CAPHV release lists Harvester 1.7 and 1.8 as supported.
 
 The pinned CAPHV release can mark a `HarvesterMachine` ready without the `status.initialization.provisioned`
 field that CAPI's `v1beta2` contract reads. This happens when the VM's address appears only after
