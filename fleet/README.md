@@ -232,6 +232,15 @@ RKE2 from its RPMs, `rke2-selinux` included. A systemd unit deregisters the node
 powers off, which is how CAPI deletes a machine, so replaced nodes do not stay registered; a
 reboot keeps the registration. Every node counts against the subscription while it exists.
 
+CAPHV adds its own cloud-init to every node: a package step (`qemu-guest-agent`, `iptables`) in
+cloud-init's final stage, before CAPRKE2's commands, and, with DHCP, a `bootcmd` that runs
+`dhclient`. With `sccRegistrationSecretName` the class registers the node before the final stage,
+from a `cloud-final.service` drop-in, so the package step finds SUSE's repositories. Its own
+`bootcmd` entries follow CAPHV's and end with a command that succeeds, so a missing `dhclient`
+(SLE 16 has NetworkManager) does not fail the module. On SLES 16.0 nodes `cloud-init status` then
+reports `done` and no cloud-init unit fails. Without registration, an image without package
+repositories still fails the package step.
+
 With `osUpdates` as well, every node installs SUSE patches nightly (`zypper-patch.timer`, from
 02:00 UTC with up to an hour's random delay); RKE2 comes from Rancher's repository and keeps its
 version. kured, which RKE2 deploys from a HelmChart on the servers, reboots a node that needs it

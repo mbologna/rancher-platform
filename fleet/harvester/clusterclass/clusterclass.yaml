@@ -553,6 +553,7 @@ spec:
                   cloud-provider-name: harvester
     # Registered nodes install RKE2 from its RPMs, with the rke2-selinux policy, and deregister
     # when their VM powers off (CAPI deletes a machine by stopping its VM), not when it reboots.
+    # The bootcmd patch below registers them before cloud-init's package step as well.
     - name: sccRegistration
       enabledIf: '{{ if .sccRegistrationSecretName }}true{{ end }}'
       definitions:
@@ -595,9 +596,17 @@ spec:
               path: /spec/template/spec/agentConfig/airGapped
               value: false
             - op: add
+              path: /spec/template/spec/files/-
+              value:
+                path: /var/lib/rancher/scc/register.sh
+                permissions: "0700"
+                content: |
+                  #!/bin/sh
+                  SUSEConnect --status | grep -q '"status":"Registered"' || SUSEConnect --regcode "$(cat /var/lib/rancher/scc/regcode)"
+            - op: add
               path: /spec/template/spec/preRKE2Commands
               value:
-                - SUSEConnect --status | grep -q '"status":"Registered"' || SUSEConnect --regcode "$(cat /var/lib/rancher/scc/regcode)"
+                - /var/lib/rancher/scc/register.sh
                 - systemctl daemon-reload
                 - systemctl enable --now scc-deregister.service
         - selector:
@@ -641,11 +650,69 @@ spec:
               path: /spec/template/spec/agentConfig/airGapped
               value: false
             - op: add
+              path: /spec/template/spec/files/-
+              value:
+                path: /var/lib/rancher/scc/register.sh
+                permissions: "0700"
+                content: |
+                  #!/bin/sh
+                  SUSEConnect --status | grep -q '"status":"Registered"' || SUSEConnect --regcode "$(cat /var/lib/rancher/scc/regcode)"
+            - op: add
               path: /spec/template/spec/preRKE2Commands
               value:
-                - SUSEConnect --status | grep -q '"status":"Registered"' || SUSEConnect --regcode "$(cat /var/lib/rancher/scc/regcode)"
+                - /var/lib/rancher/scc/register.sh
                 - systemctl daemon-reload
                 - systemctl enable --now scc-deregister.service
+    # cloud-init's bootcmd, which runs at every boot before write_files. CAPHV puts its own entries
+    # first: with DHCP they end with dhclient, which SLE 16 does not ship (NetworkManager configures
+    # DHCP), and cloud-init judges the bootcmd script by its last command, so the module and
+    # cloud-init.service fail. These entries come after CAPHV's and end with a command that
+    # succeeds; drop the last one with a CAPHV release that skips a missing dhclient.
+    # CAPHV's cloud-init also installs packages (iptables) in the final stage, before runcmd, where
+    # CAPRKE2's commands register the node; an image without repositories fails that step and
+    # cloud-final.service with it. With sccRegistrationSecretName, a drop-in registers the node
+    # before the final stage (register.sh comes from write_files, which runs after bootcmd; under
+    # SELinux systemd cannot execute a file in /var/lib, so the drop-in runs it with sh).
+    - name: bootcmd
+      definitions:
+        - selector:
+            apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+            kind: RKE2ControlPlaneTemplate
+            matchResources:
+              controlPlane: true
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/agentConfig/additionalUserData
+              valueFrom:
+                template: |
+                  config: |
+                    bootcmd:
+                    {{- if .sccRegistrationSecretName }}
+                      - mkdir -p /etc/systemd/system/cloud-final.service.d
+                      - printf '[Service]\nExecStartPre=-/bin/sh /var/lib/rancher/scc/register.sh\n' > /etc/systemd/system/cloud-final.service.d/50-scc-register.conf
+                      - systemctl daemon-reload
+                    {{- end }}
+                      - command -v dhclient >/dev/null || echo "No dhclient; NetworkManager configures DHCP"
+        - selector:
+            apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+            kind: RKE2ConfigTemplate
+            matchResources:
+              machineDeploymentClass:
+                names:
+                  - default-worker
+          jsonPatches:
+            - op: add
+              path: /spec/template/spec/agentConfig/additionalUserData
+              valueFrom:
+                template: |
+                  config: |
+                    bootcmd:
+                    {{- if .sccRegistrationSecretName }}
+                      - mkdir -p /etc/systemd/system/cloud-final.service.d
+                      - printf '[Service]\nExecStartPre=-/bin/sh /var/lib/rancher/scc/register.sh\n' > /etc/systemd/system/cloud-final.service.d/50-scc-register.conf
+                      - systemctl daemon-reload
+                    {{- end }}
+                      - command -v dhclient >/dev/null || echo "No dhclient; NetworkManager configures DHCP"
     # Registered nodes install SUSE patches nightly (zypper-patch.timer; RKE2 comes from Rancher's
     # repository and is not a patch, so it keeps its version), and kured reboots the nodes that need
     # it one at a time, after draining them, between 03:00 and 07:00 UTC.
