@@ -32,7 +32,7 @@ rancher_version: "2.16.0"
 # The Rancher Prime release deployed with rancher_distribution: prime; Prime has patch releases
 # that the community repository does not.
 # renovate: datasource=helm depName=rancher registryUrl=https://charts.rancher.com/server-charts/prime
-rancher_prime_version: "2.15.5"
+rancher_prime_version: "2.16.1"
 # The release deploy installs: rancher_prime_version on Prime, else rancher_version.
 rancher_deploy_version: "{{ rancher_prime_version if rancher_distribution == 'prime' else rancher_version }}"
 # Chart channel: stable, latest (adds release candidates such as 2.15.2-rc1) or alpha. Prime has one
