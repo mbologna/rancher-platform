@@ -53,15 +53,13 @@ rancher_extra_values: {}
 rancher_settings: {}
 # Install Liz's agent/MCP and UI extension on each host's Rancher management cluster.
 # Configure the LLM later under Global Settings -> AI Assistant; no model server is installed.
-# AI 1.1.0's agent catalogue annotations target Rancher 2.13 / Kubernetes <1.35, despite the
-# quick start saying Rancher >=2.13. Direct Helm installation intentionally leaves our pins unchanged.
 rancher_ai_enabled: true
 # The upstream AI agent release (rancher/rancher-ai-agent). The role installs SUSE's chart
-# package of it for the pinned Rancher minor (1.1.1 on Rancher 2.15: 110.0.1+up1.1.1).
+# package of it for the pinned Rancher minor (docs/rancher-ai.md).
 # renovate: datasource=github-tags depName=rancher/rancher-ai-agent
-rancher_ai_agent_version: "1.1.1"
+rancher_ai_agent_version: "1.2.0"
 # renovate: datasource=github-releases depName=rancher/rancher-ai-ui
-rancher_ai_ui_version: "1.1.0"
+rancher_ai_ui_version: "1.2.0"
 # Name Rancher answers on. Set it in the inventory to override the default: the VIP's
 # rancher.<vip>.sslip.io when rancher_vip is set, else the first server's address when it is a DNS
 # name (rancher.example.com), otherwise rancher.<ip>.sslip.io.
