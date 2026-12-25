@@ -46,6 +46,8 @@ jobs:
         id: sync
         env:
           GITHUB_TOKEN: ${{ github.token }}
+        # pipefail: fail the job when the script fails, not only when tee does.
+        shell: bash
         run: |
           python3 fleet/scripts/sync-providers.py | tee "${RUNNER_TEMP}/sync.txt"
           if git diff --quiet; then
@@ -105,7 +107,7 @@ jobs:
             done <<< "${runs}"
             missing=0
             for name in "${required[@]}"; do
-              printf '%s\n' "${started[@]}" | grep -qxF "${name}" || missing=1
+              grep -qxF "${name}" <<< "$(printf '%s\n' "${started[@]}")" || missing=1
             done
             if [ "${missing}" -eq 0 ]; then
               exit 0

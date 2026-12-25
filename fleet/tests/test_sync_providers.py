@@ -190,6 +190,15 @@ class SyncProvidersTests(unittest.TestCase):
         self.assertIn("not a stable release", stderr)
         self.assertEqual(self.texts(), before)
 
+    def test_build_metadata_is_a_stable_release(self):
+        # Turtles 0.28 pins core CAPI to Rancher's fork build of an upstream release.
+        self.release["core"] = "v9.4.5+turtles.3"
+        code, _, stderr = self.run_main()
+        self.assertEqual(code, 0, stderr)
+        self.assertIn(
+            "      version: v9.4.5+turtles.3\n", self.texts()[sync_providers.TURTLES_VALUES]
+        )
+
     def test_missing_catalogue_provider_is_rejected(self):
         catalogue = CATALOGUE.replace('"docker"', '"kind"')
         read = self.read

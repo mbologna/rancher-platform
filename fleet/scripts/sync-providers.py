@@ -23,7 +23,9 @@ ANSIBLE_CONFIG = "ansible/group_vars/all/config.yml"
 TURTLES_VALUES = "platform/turtles-values.yaml"
 PROVIDERS_VALUES = "platform/providers-values.yaml"
 CATALOGUE = "internal/controllers/clusterctl/config-prime.yaml"
-STABLE = re.compile(r"v\d+\.\d+\.\d+")
+# A release, optionally with SemVer build metadata: Turtles 0.28 pins core CAPI to Rancher's fork
+# build of an upstream release, v1.14.4+turtles.3. Pre-releases (-rc.1) are not stable.
+STABLE = re.compile(r"v\d+\.\d+\.\d+(\+[0-9A-Za-z.-]+)?")
 # Each pinned version key, by file and YAML path, and the catalogue entry it follows.
 PINS = {
     (TURTLES_VALUES, ("cluster-api-operator", "cluster-api", "core")): (

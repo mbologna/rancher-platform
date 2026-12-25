@@ -488,11 +488,15 @@ core = (
     .get("cluster-api", {})
     .get("core", {})
 )
+# Core CAPI may be Rancher's fork build of a release (v1.14.4+turtles.3) while CAPD stays the
+# upstream release it builds on (v1.14.4).
 if core.get("enableAutomaticUpdate") is not False or not re.fullmatch(
-    r"v\d+\.\d+\.\d+", core.get("version", "")
+    r"v\d+\.\d+\.\d+(\+[0-9A-Za-z.-]+)?", core.get("version", "")
 ):
     fail("platform: core CAPI requires a pinned stable version and automatic updates disabled")
-if core.get("version") != providers.get("infrastructureDocker", {}).get("version"):
+if core.get("version", "").split("+")[0] != providers.get("infrastructureDocker", {}).get(
+    "version"
+):
     fail("platform: core CAPI and CAPD versions differ")
 core_settings = (
     platform_values.get("turtles", {}).get("cluster-api-operator", {}).get("cluster-api", {})
