@@ -59,7 +59,7 @@ installations need a reviewed migration rather than bypassing the warning.
 
 ## Kubernetes and immutable templates
 
-Rancher v2.15 and Turtles v0.27 require management Kubernetes v1.34–v1.36. Move unsupported
+Rancher v2.16 and its Turtles v0.28 require management Kubernetes v1.35–v1.37. Move unsupported
 workloads through supported intermediate versions before upgrading Rancher beyond their
 support window.
 
@@ -112,8 +112,8 @@ been exercised.
 
 ## Upstream references
 
-- [Turtles v0.27.2 release](https://github.com/rancher/turtles/releases/tag/v0.27.2)
-- [Provider chart defaults](https://github.com/rancher/turtles/blob/v0.27.2/charts/rancher-turtles-providers/values.yaml)
-- [CAPI v1.13 compatibility and API removal schedule](https://github.com/kubernetes-sigs/cluster-api/blob/v1.13.3/docs/book/src/reference/versions.md)
-- [Official AWS RKE2 class](https://github.com/rancher/turtles/blob/v0.27.2/examples/clusterclasses/aws/rke2/clusterclass-ec2-rke2-example.yaml)
-- [Turtles application delivery](https://turtles.docs.rancher.com/turtles/v0.27/en/user/applications.html)
+- [Turtles v0.28.0 release](https://github.com/rancher/turtles/releases/tag/v0.28.0)
+- [Provider chart defaults](https://github.com/rancher/turtles/blob/v0.28.0/charts/rancher-turtles-providers/values.yaml)
+- [CAPI v1.14 compatibility and API removal schedule](https://github.com/kubernetes-sigs/cluster-api/blob/v1.14.4/docs/book/src/reference/versions.md)
+- [Official AWS RKE2 class](https://github.com/rancher/turtles/blob/v0.28.0/examples/clusterclasses/aws/rke2/clusterclass-ec2-rke2-example.yaml)
+- [Turtles application delivery](https://turtles.docs.rancher.com/turtles/v0.28/en/user/applications.html)
