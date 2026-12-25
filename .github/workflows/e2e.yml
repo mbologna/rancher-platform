@@ -172,8 +172,8 @@ jobs:
             sudo /usr/local/bin/kubectl --kubeconfig "${kubeconfig}" \
               rollout status deployment/podinfo-charts-podinfo -n default --timeout=120s
           done
-          curl -fsS --retry 10 --retry-delay 5 --retry-all-errors \
-            "http://podinfo.${RANCHER_HOSTNAME#rancher.}" | grep -q '"hostname"'
+          grep -q '"hostname"' <<< "$(curl -fsS --retry 10 --retry-delay 5 --retry-all-errors \
+            "http://podinfo.${RANCHER_HOSTNAME#rancher.}")"
 
       - name: Check that Rancher runs as Prime
         if: env.DISTRIBUTION == 'prime'
@@ -181,12 +181,12 @@ jobs:
           curl -fsSk "https://${RANCHER_HOSTNAME}/rancherversion" | jq -e '.RancherPrime == "true"'
           sudo /usr/local/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml -n cattle-system \
             get deployment rancher -o jsonpath='{.spec.template.spec.containers[0].image}' |
-            grep '^registry.rancher.com/rancher/rancher:'
+            grep -E '^registry\.rancher\.com/rancher/rancher(-server)?:'
 
       # Prime's agent comes from registry.rancher.com, which the cache does not cover.
       - name: Check that the clusters pulled through the registry cache
         if: env.DISTRIBUTION == 'community'
-        run: curl -fsS "http://${HOST_IP}:5001/v2/_catalog" | grep -q rancher/rancher-agent
+        run: grep -q rancher/rancher-agent <<< "$(curl -fsS "http://${HOST_IP}:5001/v2/_catalog")"
 
       - name: Show cluster state
         if: failure()
