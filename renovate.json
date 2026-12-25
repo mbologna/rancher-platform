@@ -303,6 +303,13 @@
       "extractVersion": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
     },
     {
+      "description": "Rancher AI UI extension: rancher_ai_ui_version pins the rancher-ai-ui chart of rancher/ui-plugin-charts, whose versions follow the rancher/rancher-ai-ui releases. Those are tagged rancher-ai-ui-X.Y.Z, which Renovate could not read as versions, so it never proposed an update; development releases (-dev.N) stay out.",
+      "matchDepNames": [
+        "rancher/rancher-ai-ui"
+      ],
+      "extractVersion": "^rancher-ai-ui-(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
       "description": "A Rancher minor is a major release of this repository (VERSIONING.md in mbologna/.github, pattern A: tags are vX.Y.Z+up<rancher>). It drops Kubernetes minors and changes the bundled Turtles and providers, so the update is committed as a breaking feat, which auto-release turns into a major.",
       "matchDepNames": [
         "rancher"
