@@ -27,7 +27,7 @@ The presets pin their chart versions in `config.yml`:
   Harbor needs about 2 GB of RAM.
 - `helm_charts_elemental`: the Elemental operator and its CRDs from `registry.suse.com`. Machines
   booted from an Elemental image (SUSE Linux Micro) register with Rancher through a
-  `MachineRegistration`, and Rancher installs RKE2 or K3s on them. The operator needs Rancher 2.16
+  `MachineRegistration`, and Rancher installs RKE2 or K3s on them. The operator needs Rancher v2.14
   or later and about 60 MB of RAM. Its UI is the *SUSE OS Management* extension, in the official
   extensions repository that Rancher's *Extensions* page offers to add.
 

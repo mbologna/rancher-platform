@@ -25,7 +25,7 @@ cert_manager_version: "v1.21.3"
 # Rancher Prime, the chart from charts.rancher.com with images from registry.rancher.com, from which
 # RKE2 then pulls its own images too (docs/rancher-prime.md).
 rancher_distribution: community
-# Rancher installs Turtles itself (2.15.2: Turtles v0.27.2, core CAPI v1.13.3). The one Rancher pin:
+# Rancher installs Turtles itself, the release its build.yaml names. The one Rancher pin:
 # fleet/scripts/sync-providers.py derives the fleet/platform/ pins from it.
 # renovate: datasource=helm depName=rancher registryUrl=https://releases.rancher.com/server-charts/stable
 rancher_version: "2.16.0"
