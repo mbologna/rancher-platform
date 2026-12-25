@@ -4,13 +4,16 @@ rancher_tls_issuer_cn:
   rancher: dynamiclistener
   letsEncrypt: Let's Encrypt
 
-# dev_chart.yml replaces it with the image of the chart from a development build's commit.
-rancher_image_repo: "{{ rancher_image or 'rancher/rancher' }}"
+# The chart's image: rancher/rancher-server from Rancher 2.16, rancher/rancher before. dev_chart.yml
+# replaces it with the image of the chart from a development build's commit.
+rancher_image_repo: >-
+  {{ rancher_image or ('rancher/rancher-server' if rancher_deploy_version is version('2.16', '>=')
+     else 'rancher/rancher') }}
 # The image the chart renders: Prime's chart puts its registry in front.
 rancher_chart_image_repo: >-
   {{ ('registry.rancher.com/' if rancher_distribution == 'prime' else '') ~ rancher_image_repo }}
 # Docker Hub images can be checked for a newer digest; others are restarted on every deploy. Prime's
-# chart pulls rancher/rancher from registry.rancher.com.
+# chart pulls its image from registry.rancher.com.
 rancher_image_on_docker_hub: >-
   {{ rancher_distribution != 'prime' and rancher_image_repo.split('/') | first is not search('[.:]') }}
 # Development builds (head, v2.15-head, v2.17-<commit>-head) use the chart from their commit.
