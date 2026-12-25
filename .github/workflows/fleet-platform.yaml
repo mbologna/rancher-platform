@@ -134,6 +134,8 @@ jobs:
         working-directory: fleet
         run: |
           version=$(yq '.["cluster-api-operator"]["cluster-api"].core.version' platform/turtles-values.yaml)
+          # Upstream's clusterctl for Rancher's fork build: v1.14.4+turtles.3 is v1.14.4.
+          version="${version%%+*}"
           curl -fsSL --retry 5 -o "${RUNNER_TEMP}/clusterctl" \
             "https://github.com/kubernetes-sigs/cluster-api/releases/download/${version}/clusterctl-linux-amd64"
           sudo install -m 0755 "${RUNNER_TEMP}/clusterctl" /usr/local/bin/clusterctl
