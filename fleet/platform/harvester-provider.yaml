@@ -65,6 +65,9 @@ spec:
 # a restart of its controller clears that, at most every five minutes. And the Harvester load
 # balancer checks only that port 6443 accepts connections, so it keeps an outgoing server whose
 # etcd member is gone, and CAPRKE2 cannot finish removing the machine: stopping the VM takes it out.
+# It stops the VM only once the server has left etcd, which it reads from an etcd pod on another
+# server: stopping it earlier can take etcd below quorum, as on a one-server control plane, whose
+# etcd has two members while the replacement joins.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -90,8 +93,10 @@ metadata:
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: caphv-rollout-unstick}
 subjects: [{kind: ServiceAccount, name: caphv-rollout-unstick, namespace: caphv-system}]
 ---
-# The Harvester kubeconfig, which the deploy stores in default (capi_harvester_kubeconfig); clusters
-# in another namespace need this Role and RoleBinding there too.
+# The Harvester kubeconfig, which the deploy stores in default (capi_harvester_kubeconfig), and each
+# cluster's kubeconfig, which CAPI writes as <cluster>-kubeconfig next to the cluster: the names
+# vary, so the Role reads any Secret here by name (get, not list). Clusters in another namespace
+# need this Role and RoleBinding there too.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -100,7 +105,6 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: [secrets]
-    resourceNames: [harvester-identity]
     verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -196,8 +200,28 @@ spec:
                     | ((.status.conditions // []) | map(select(.type == "Deleting"
                         and .reason == "WaitingForPreTerminateHook")) | first) as $c
                     | select($c and ($now - ($c.lastTransitionTime | fromdate)) > 180)
-                    | "\(.metadata.namespace) \(.spec.infrastructureRef.name) \(.spec.clusterName)"' \
-                  | while read -r namespace machine cluster; do
+                    | "\(.metadata.namespace) \(.spec.infrastructureRef.name) \(.spec.clusterName) \(.status.nodeRef.name // "-")"' \
+                  | while read -r namespace machine cluster node; do
+                      # Keep the VM while its server is an etcd member, or while etcd does not answer.
+                      if [ "$node" != - ]; then
+                        kubectl -n "$namespace" get secret "$cluster-kubeconfig" -o jsonpath='{.data.value}' \
+                          | base64 -d > /tmp/workload
+                        workload=(kubectl --kubeconfig /tmp/workload --request-timeout=20s -n kube-system)
+                        pod=$("${workload[@]}" get pods -l component=etcd -o json 2>/dev/null | jq -r --arg node "$node" \
+                          'first(.items[] | select(.spec.nodeName != $node and .status.phase == "Running")
+                            | .metadata.name) // empty') || pod=""
+                        members=""
+                        if [ -n "$pod" ]; then
+                          tls=/var/lib/rancher/rke2/server/tls/etcd
+                          members=$("${workload[@]}" exec "$pod" -- etcdctl --cacert "$tls/server-ca.crt" \
+                            --cert "$tls/server-client.crt" --key "$tls/server-client.key" member list -w json \
+                            2>/dev/null | jq -r '.members[].name') || members=""
+                        fi
+                        if [ -z "$members" ] || grep -Eq "^${node}-[0-9a-f]+$" <<<"$members"; then
+                          echo "kept VM of $namespace/$machine: its server is still an etcd member, or etcd did not answer"
+                          continue
+                        fi
+                      fi
                       hc=$(kubectl -n "$namespace" get harvesterclusters -l "cluster.x-k8s.io/cluster-name=$cluster" -o json)
                       target=$(jq -r '.items[0].spec.targetNamespace' <<<"$hc")
                       secret=$(jq -r '.items[0].spec.identitySecret.name' <<<"$hc")
