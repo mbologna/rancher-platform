@@ -25,14 +25,14 @@ cert_manager_version: "v1.21.3"
 # Rancher Prime, the chart from charts.rancher.com with images from registry.rancher.com, from which
 # RKE2 then pulls its own images too (docs/rancher-prime.md).
 rancher_distribution: community
-# Rancher installs Turtles itself (2.15.2: Turtles v0.27.2, core CAPI v1.13.3). The one Rancher pin:
+# Rancher installs Turtles itself, the release its build.yaml names. The one Rancher pin:
 # fleet/scripts/sync-providers.py derives the fleet/platform/ pins from it.
 # renovate: datasource=helm depName=rancher registryUrl=https://releases.rancher.com/server-charts/stable
-rancher_version: "2.15.3"
+rancher_version: "2.16.0"
 # The Rancher Prime release deployed with rancher_distribution: prime; Prime has patch releases
 # that the community repository does not.
 # renovate: datasource=helm depName=rancher registryUrl=https://charts.rancher.com/server-charts/prime
-rancher_prime_version: "2.15.5"
+rancher_prime_version: "2.16.1"
 # The release deploy installs: rancher_prime_version on Prime, else rancher_version.
 rancher_deploy_version: "{{ rancher_prime_version if rancher_distribution == 'prime' else rancher_version }}"
 # Chart channel: stable, latest (adds release candidates such as 2.15.2-rc1) or alpha. Prime has one
@@ -53,15 +53,13 @@ rancher_extra_values: {}
 rancher_settings: {}
 # Install Liz's agent/MCP and UI extension on each host's Rancher management cluster.
 # Configure the LLM later under Global Settings -> AI Assistant; no model server is installed.
-# AI 1.1.0's agent catalogue annotations target Rancher 2.13 / Kubernetes <1.35, despite the
-# quick start saying Rancher >=2.13. Direct Helm installation intentionally leaves our pins unchanged.
 rancher_ai_enabled: true
 # The upstream AI agent release (rancher/rancher-ai-agent). The role installs SUSE's chart
-# package of it for the pinned Rancher minor (1.1.1 on Rancher 2.15: 110.0.1+up1.1.1).
+# package of it for the pinned Rancher minor (docs/rancher-ai.md).
 # renovate: datasource=github-tags depName=rancher/rancher-ai-agent
-rancher_ai_agent_version: "1.1.1"
+rancher_ai_agent_version: "1.2.0"
 # renovate: datasource=github-releases depName=rancher/rancher-ai-ui
-rancher_ai_ui_version: "1.1.0"
+rancher_ai_ui_version: "1.2.0"
 # Name Rancher answers on. Set it in the inventory to override the default: the VIP's
 # rancher.<vip>.sslip.io when rancher_vip is set, else the first server's address when it is a DNS
 # name (rancher.example.com), otherwise rancher.<ip>.sslip.io.
@@ -187,7 +185,7 @@ capa_aws_region: eu-west-1
 downstream_clusters: []
 # renovate: datasource=github-releases depName=kubernetes-sigs/kind
 kind_version: "v0.33.0"
-# Default node version. Rancher 2.15 manages Kubernetes 1.34-1.36; kind v0.33.0 lists v1.34.11, v1.35.8
+# Default node version. Rancher 2.16 manages Kubernetes 1.35-1.37; kind v0.33.0 lists v1.34.11, v1.35.8
 # and v1.36.4.
 # renovate: datasource=docker depName=kindest/node
 kind_node_version: "v1.36.4"
@@ -276,11 +274,11 @@ fleet_apps_capi_templates:
 # Deploy uninstalls charts it installed that are no longer listed. Presets below; combine with +, e.g.
 # helm_charts: "{{ helm_charts_monitoring + helm_charts_backup }}".
 helm_charts: []
-# Rancher's chart line follows its minor: 110.x is for Rancher 2.15.
+# Rancher's chart line follows its minor: 111.x is for Rancher 2.16.
 # renovate: datasource=helm depName=rancher-monitoring registryUrl=https://charts.rancher.io
-rancher_monitoring_version: "110.0.3+up80.9.1-rancher.24"
+rancher_monitoring_version: "111.0.0+up80.9.1-rancher.25"
 # renovate: datasource=helm depName=rancher-backup registryUrl=https://charts.rancher.io
-rancher_backup_version: "110.0.4+up11.0.5"
+rancher_backup_version: "111.0.1+up12.0.1"
 # Prometheus, Grafana and Alertmanager, shown under Monitoring in the Rancher UI. Needs about 2 GB RAM.
 helm_charts_monitoring:
   - {name: rancher-monitoring-crd, repo: "https://charts.rancher.io", version: "{{ rancher_monitoring_version }}",
