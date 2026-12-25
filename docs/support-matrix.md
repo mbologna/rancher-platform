@@ -47,4 +47,7 @@ Rancher and RKE2 minor updates still wait for review; the check catches an incom
 not a breaking change in the release itself.
 
 Checked on 17 December 2026: the matrices of Rancher 2.15.5 and 2.16.1, and Harvester 1.9.
-SUSE has published no Harvester 1.10 matrix yet.
+On 25 December 2026 Harvester 1.9 still paired with Rancher v2.15 only, and SUSE had published no
+Harvester 1.10 matrix (Harvester 1.10 was a release candidate), so no Harvester release is
+certified with the pinned Rancher; [the Harvester section](../fleet/README.md#harvester) of
+fleet/README.md says what to deploy instead.

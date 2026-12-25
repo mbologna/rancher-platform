@@ -149,6 +149,14 @@ namespace the `harvester-rke2` class reads it from. CAPHV and the cluster's node
 server in it, so the address must be reachable from the management cluster's pods and from the
 VM network. Use a service account token: tokens Rancher issues expire after at most 90 days.
 
+SUSE has not certified Harvester with the pinned Rancher 2.16: its
+[Harvester 1.9 support matrix][harvester-matrix] pairs Harvester 1.9 with Rancher 2.15 only, and
+Harvester 1.10 is still a release candidate. The `harvester-rke2` class was last tested on
+Harvester 1.9.1 under Rancher Prime 2.15.5. For a certified pairing, deploy
+`v3.6.1+up2.15.3`, the last release on Rancher 2.15, until SUSE publishes a Harvester matrix
+that lists Rancher 2.16. `scripts/check-support-matrix.py --harvester <version>` reports the
+pairing ([support-matrix.md](../docs/support-matrix.md)).
+
 On Harvester, create before the first cluster:
 
 - a VM network that the management cluster reaches and that gives the VMs addresses by DHCP;
@@ -400,4 +408,5 @@ migration.
 [yq]: https://github.com/mikefarah/yq
 [k3s-provider]: https://github.com/k3s-io/cluster-api-k3s
 [caphv]: https://github.com/harvester/cluster-api-provider-harvester
+[harvester-matrix]: https://www.suse.com/suse-harvester/support-matrix/all-supported-versions/harvester-v1-9-x/
 [caprke2-919]: https://github.com/rancher/cluster-api-provider-rke2/issues/919

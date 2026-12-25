@@ -37,5 +37,5 @@ rancher:
 harvester:
   "1.9":
     source: https://www.suse.com/suse-harvester/support-matrix/all-supported-versions/harvester-v1-9-x/
-    checked: 2026-12-17
+    checked: 2026-12-25
     rancher: ["2.15"]
