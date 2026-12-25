@@ -277,7 +277,7 @@
       "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
     },
     {
-      "description": "Rancher 2.15.x requires Kubernetes < 1.37; raise this with the Rancher pin",
+      "description": "Rancher 2.16.x requires Kubernetes < 1.38; raise this with the Rancher pin",
       "matchDepNames": [
         "rancher/rke2",
         "k3s-io/k3s",
@@ -285,15 +285,15 @@
         "kubernetes/kubernetes",
         "kubernetes-minor"
       ],
-      "allowedVersions": "/^v1\\.(2[0-9]|3[0-6])(\\.|$)/"
+      "allowedVersions": "/^v1\\.(2[0-9]|3[0-7])(\\.|$)/"
     },
     {
-      "description": "Rancher's own charts follow its minor (110.x is Rancher 2.15); raise this with the Rancher pin",
+      "description": "Rancher's own charts follow its minor (111.x is Rancher 2.16); raise this with the Rancher pin",
       "matchDepNames": [
         "rancher-monitoring",
         "rancher-backup"
       ],
-      "allowedVersions": "<111"
+      "allowedVersions": "<112"
     },
     {
       "description": "Rancher AI agent: rancher_ai_agent_version pins the upstream release (tags vX.Y.Z, dated), not SUSE's chart package (110.0.1+up1.1.1 on registry.suse.com, whose tags carry no dates and write + as _). The rancher_ai role picks the package of that release for the pinned Rancher minor at deploy time, so e2e tests each update. The agent-* and rancher-ai-agent-* tags are older release names.",
