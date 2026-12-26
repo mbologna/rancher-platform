@@ -2,7 +2,7 @@
 # Central configuration. Every version pin below is tracked by Renovate (see renovate.json).
 
 # renovate: datasource=github-releases depName=rancher/rke2
-rke2_version: "v1.36.8+rke2r1"
+rke2_version: "v1.37.3+rke2r1"
 # Registry RKE2 pulls its own images from; registry.rancher.com with Rancher Prime, else Docker Hub.
 rke2_system_default_registry: "{{ 'registry.rancher.com' if rancher_distribution == 'prime' else '' }}"
 # etcd snapshots: RKE2 writes them to /var/lib/rancher/rke2/server/db/snapshots on the host.

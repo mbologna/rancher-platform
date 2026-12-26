@@ -16,7 +16,7 @@ Each name becomes a kind cluster `rp-<name>` on the host, imported into Rancher 
 again to delete that cluster; clusters that `deploy` did not create are left alone. Each cluster
 uses about 1 GB of RAM.
 
-Clusters run Kubernetes v1.36 (`kind_node_version`) unless an entry picks another version that
+Clusters run Kubernetes v1.37 (`kind_node_version`) unless an entry picks another version that
 Rancher supports and the pinned kind release offers. The version applies when the cluster is
 created:
 

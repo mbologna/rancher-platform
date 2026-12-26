@@ -14,7 +14,7 @@ so your afternoon goes to the feature you came for.
 
 **Out of the box**, `./manage.sh deploy` gives you:
 
-- **Rancher 2.16 on RKE2** (Kubernetes v1.36) with cert-manager, at `rancher.<ip>.sslip.io` or a
+- **Rancher 2.16 on RKE2** (Kubernetes v1.37) with cert-manager, at `rancher.<ip>.sslip.io` or a
   name you choose, with a self-signed or Let's Encrypt certificate. No DNS to set up.
 - **Liz, the Rancher AI Assistant:** agent, MCP server and UI extension. Pick an LLM in the UI
   and ask about your clusters.
