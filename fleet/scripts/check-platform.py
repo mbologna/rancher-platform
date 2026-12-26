@@ -9,6 +9,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Relative to the repository root, the parent of fleet/.
+ANSIBLE_CONFIG = "ansible/group_vars/all/config.yml"
+SUPPORT_MATRIX = "support-matrix.yaml"
 # Fresh installs use the chart's namespaces: Helm cannot adopt the existing
 # cattle-turtles-system that the values file keeps for migrated installs.
 CHART_NAMESPACES = {
@@ -27,6 +30,32 @@ def yaml_documents(path):
         check=True,
     )
     return [json.loads(line) for line in result.stdout.splitlines() if line]
+
+
+def prime_version(text):
+    """rancher_prime_version from the Ansible config, as the image tag vX.Y.Z."""
+    match = re.search(r"^rancher_prime_version: \"?(\d+\.\d+\.\d+)\"?$", text, re.MULTILINE)
+    if not match:
+        raise ValueError(f"{ANSIBLE_CONFIG}: expected a 'rancher_prime_version: \"X.Y.Z\"' pin")
+    return f"v{match[1]}"
+
+
+def bundled_turtles(setting):
+    """Turtles release Rancher bundles, from its rancher-turtles-version Setting (110.0.4+up0.27.4)."""
+    value = setting.get("value") or setting.get("default") or ""
+    match = re.fullmatch(r"[^+]+\+up(\d+\.\d+\.\d+)", value)
+    if not match:
+        raise ValueError(f"Setting/rancher-turtles-version: unexpected value {value!r}")
+    return f"v{match[1]}"
+
+
+def kubernetes_range(matrix, rancher):
+    """(min, max) management Kubernetes minors for a Rancher vX.Y.Z, from support-matrix.yaml."""
+    line = ".".join(rancher.lstrip("v").split(".")[:2])
+    row = matrix.get("rancher", {}).get(line)
+    if not row:
+        raise ValueError(f"{SUPPORT_MATRIX}: no row for Rancher {line}")
+    return tuple(int(row["kubernetes"][key].split(".")[1]) for key in ("min", "max"))
 
 
 def provider_errors(items, expected, chart_owned=True):
@@ -100,6 +129,12 @@ def main():
         default=[],
         help="Also check an opt-in provider; repeatable",
     )
+    parser.add_argument(
+        "--distribution",
+        choices=("community", "prime"),
+        default="community",
+        help="prime: expect rancher_prime_version and the Turtles release Rancher bundles",
+    )
     args = parser.parse_args()
     errors = []
 
@@ -157,10 +192,31 @@ def main():
             if item.get("kind") == "CAPIProvider"
         ]
         errors.extend(provider_errors(capiproviders, harvester, chart_owned=False))
+    # Community Rancher bundles the Turtles release that fleet/platform/ was synced against. Prime
+    # has patch releases the community repository lacks, and no public build.yaml to read its
+    # Turtles from, so expect the release that Rancher itself reports bundling.
+    pins = (ROOT / "platform/turtles-values.yaml").read_text()
+    if args.distribution == "prime":
+        rancher = prime_version((ROOT.parent / ANSIBLE_CONFIG).read_text())
+        turtles = bundled_turtles(
+            kubectl("get", "settings.management.cattle.io", "rancher-turtles-version")
+        )
+    else:
+        rancher = re.search(r"# rancher-version: (v\d+\.\d+\.\d+)", pins)[1]
+        turtles = re.search(r"# chart-version: (v\d+\.\d+\.\d+)", pins)[1]
+    matrix = next(
+        document
+        for document in yaml_documents(ROOT.parent / SUPPORT_MATRIX)
+        if isinstance(document, dict) and "rancher" in document
+    )
+    low, high = kubernetes_range(matrix, rancher)
     server = kubectl("version")["serverVersion"]
     minor = int(re.match(r"\d+", server["minor"])[0])
-    if server["major"] != "1" or minor not in (34, 35, 36):
-        errors.append("management Kubernetes must be >=1.34 and <1.37")
+    if server["major"] != "1" or not low <= minor <= high:
+        errors.append(
+            f"management Kubernetes must be 1.{low} to 1.{high} for Rancher {rancher},"
+            f" not {server['major']}.{minor}"
+        )
     # Registration tokens created while this is empty never get a manifest URL, so imports stall.
     if not kubectl("get", "settings.management.cattle.io", "server-url").get("value"):
         errors.append(
@@ -200,9 +256,7 @@ def main():
         if deployment.get("status", {}).get("availableReplicas", 0) < 1:
             errors.append(f"Deployment/{name}: no available replicas")
         if name in ("rancher", "rancher-turtles-controller-manager"):
-            label = "rancher" if name == "rancher" else "chart"
-            text = (ROOT / "platform/turtles-values.yaml").read_text()
-            version = re.search(rf"# {label}-version: (v\d+\.\d+\.\d+)", text)[1]
+            version = rancher if name == "rancher" else turtles
             images = [
                 item["image"].split("@")[0]
                 for item in deployment["spec"]["template"]["spec"]["containers"]
@@ -307,3 +361,5 @@ if __name__ == "__main__":
         main()
     except subprocess.CalledProcessError as error:
         sys.exit(f"Preflight command failed: {error.cmd}\n{error.stderr or ''}")
+    except (OSError, ValueError) as error:
+        sys.exit(f"ERROR: {error}")

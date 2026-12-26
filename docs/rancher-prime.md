@@ -22,6 +22,8 @@ pins differ.
   cannot be downgraded; restore the `pre-upgrade-*` snapshot instead.
 - The image cache (`registry_cache_enabled`) does not cover `registry.rancher.com`.
 - Development builds (`rancher_image_tag`) exist for the community release only.
+- `fleet/scripts/check-platform.py` needs `--distribution prime` to expect the Prime release
+  and the Turtles release it bundles ([fleet/README.md](../fleet/README.md)).
 - The Prime chart can register Rancher with the SUSE Customer Center through its `registration`
   values, which `rancher_extra_values` passes on; keep the code in `secrets.yml`. This has not been
   tested here.
