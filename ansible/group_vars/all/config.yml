@@ -2,7 +2,7 @@
 # Central configuration. Every version pin below is tracked by Renovate (see renovate.json).
 
 # renovate: datasource=github-releases depName=rancher/rke2
-rke2_version: "v1.36.7+rke2r1"
+rke2_version: "v1.36.8+rke2r1"
 # Registry RKE2 pulls its own images from; registry.rancher.com with Rancher Prime, else Docker Hub.
 rke2_system_default_registry: "{{ 'registry.rancher.com' if rancher_distribution == 'prime' else '' }}"
 # etcd snapshots: RKE2 writes them to /var/lib/rancher/rke2/server/db/snapshots on the host.
@@ -19,7 +19,7 @@ rke2_etcd_s3_endpoint: s3.amazonaws.com
 rke2_etcd_s3_insecure: false
 
 # renovate: datasource=github-releases depName=cert-manager/cert-manager
-cert_manager_version: "v1.21.3"
+cert_manager_version: "v1.21.4"
 
 # community: Rancher's chart from releases.rancher.com with images from Docker Hub. prime: SUSE
 # Rancher Prime, the chart from charts.rancher.com with images from registry.rancher.com, from which
@@ -120,7 +120,7 @@ registry_cache_upstreams:
 # Address the caches listen on (they run on the first server); every node and the kind nodes must reach it.
 registry_cache_address: "{{ hostvars[rke2_first_server].ansible_facts.default_ipv4.address }}"
 # renovate: datasource=docker depName=registry
-registry_cache_image_version: "3.1.3"
+registry_cache_image_version: "3.1.4"
 # Registry name -> mirror URL, empty when the cache is off.
 registry_cache_mirrors: >-
   {{ dict(registry_cache_upstreams | map(attribute='registry')
@@ -188,7 +188,7 @@ kind_version: "v0.33.0"
 # Default node version. Rancher 2.16 manages Kubernetes 1.35-1.37; kind v0.33.0 lists v1.34.11, v1.35.8
 # and v1.36.4.
 # renovate: datasource=docker depName=kindest/node
-kind_node_version: "v1.36.4"
+kind_node_version: "v1.37.0"
 # Node image of rke2 clusters: a systemd image from Rancher's provisioning tests.
 # renovate: datasource=docker depName=rancher/systemd-node
 rke2_node_image_version: "v0.0.10"
@@ -314,7 +314,7 @@ helm_charts_kubewarden:
   - {name: kubewarden-defaults, repo: "https://charts.kubewarden.io", version: "{{ kubewarden_defaults_version }}",
      namespace: kubewarden}
 # renovate: datasource=helm depName=longhorn registryUrl=https://charts.longhorn.io
-longhorn_version: "1.13.0"
+longhorn_version: "1.13.1"
 # Longhorn block storage, with one replica per volume because there is one node. Its StorageClass
 # "longhorn" is not the default. Listing a release named longhorn makes base install open-iscsi and
 # the NFS client on the host.
@@ -379,7 +379,7 @@ k8s_python: "{{ k8s_venv }}/bin/python"
 # renovate: datasource=pypi depName=kubernetes
 k8s_python_kubernetes_version: "37.0.3"
 # renovate: datasource=pypi depName=PyYAML
-k8s_python_pyyaml_version: "6.0.4"
+k8s_python_pyyaml_version: "6.0.5"
 bin_dir: /usr/local/bin
 kubectl_bin: "{{ bin_dir }}/kubectl"
 rke2_bin: "{{ rke2_install_prefix }}/bin/rke2"
