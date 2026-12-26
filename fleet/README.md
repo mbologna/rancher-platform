@@ -33,7 +33,7 @@ out `harvester/`, whose resources exist only where the Harvester provider runs; 
 | Docker (CAPD), AWS (CAPA) and RKE2 (CAPRKE2) providers | [`providers-values.yaml`](platform/providers-values.yaml) | the Turtles catalogue |
 | k3s bootstrap and control plane providers v0.5.1 | [`k3s-providers.yaml`](platform/k3s-providers.yaml) | Renovate |
 | Harvester provider (CAPHV) v0.10.1 | [`harvester-provider.yaml`](platform/harvester-provider.yaml) | Renovate |
-| Workload RKE2 v1.36.7+rke2r1 | the cluster manifests | Renovate, patches |
+| Workload RKE2 v1.36.8+rke2r1 | the cluster manifests | Renovate, patches |
 | Workload k3s v1.36.7+k3s1 | [`docker-k3s-example`](clusters/docker-k3s-example/cluster.yaml) | Renovate, patches |
 | AWS cloud controller manager v1.36.1 | [`aws-ccm-v136.yaml`](clusterclasses/aws-rke2/aws-ccm-v136.yaml) | Renovate, patches automerge |
 | Docker node image kindest/node:v1.36.4 | [`docker-rke2-example`](clusters/docker-rke2-example/cluster.yaml) | Renovate, patches |

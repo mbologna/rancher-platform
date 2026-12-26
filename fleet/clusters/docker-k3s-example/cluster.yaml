@@ -27,7 +27,7 @@ spec:
     classRef:
       name: docker-k3s-v136
     # renovate: datasource=github-releases depName=k3s-io/k3s versioning=regex:^v?(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\+k3s(?<build>\d+)$
-    version: v1.36.7+k3s1
+    version: v1.36.8+k3s1
     controlPlane:
       replicas: 1
     workers:
