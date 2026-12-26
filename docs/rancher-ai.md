@@ -7,7 +7,7 @@ the agent and MCP server in `cattle-ai-agent-system`, and the UI extension in
 model under **Global Settings → AI Assistant**. No Ollama server, model or provider credentials
 are installed. Later deploys keep the provider settings and credentials saved through the UI.
 
-AI 1.2's agent chart declares Rancher v2.16 and v2.17 and Kubernetes v1.35 to v1.37 in its
+AI 1.2's agent chart declares Rancher v2.16 and v2.17 and Kubernetes v1.36 to v1.37 in its
 [catalogue annotations](https://github.com/rancher/rancher-ai-agent/blob/v1.2.0/chart/agent/Chart.yaml).
 This project installs it directly with Helm on the pinned Rancher 2.16 and Kubernetes v1.36; e2e
 checks agent and MCP readiness and UI extension loading there. LLM requests have not been tested.
