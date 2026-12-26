@@ -39,6 +39,36 @@ class PlatformTests(unittest.TestCase):
         }
         self.expected = [("infrastructure", "aws", "capa-system", "v2.11.1")]
 
+    def test_prime_expects_rancher_prime_version(self):
+        config = 'rancher_version: "2.16.0"\nrancher_prime_version: "2.16.1"\n'
+        self.assertEqual(platform.prime_version(config), "v2.16.1")
+        with self.assertRaises(ValueError):
+            platform.prime_version('rancher_prime_version: "{{ latest }}"\n')
+
+    def test_prime_expects_the_turtles_rancher_bundles(self):
+        self.assertEqual(platform.bundled_turtles({"value": "111.0.1+up0.28.1"}), "v0.28.1")
+        # Unset, the setting reports Rancher's built-in default.
+        self.assertEqual(
+            platform.bundled_turtles({"value": "", "default": "111.0.0+up0.28.0"}), "v0.28.0"
+        )
+        with self.assertRaises(ValueError):
+            platform.bundled_turtles({"value": ""})
+
+    def test_kubernetes_range_follows_the_support_matrix(self):
+        matrix = {"rancher": {"2.16": {"kubernetes": {"min": "1.35", "max": "1.37"}}}}
+        self.assertEqual(platform.kubernetes_range(matrix, "v2.16.1"), (35, 37))
+        with self.assertRaises(ValueError):
+            platform.kubernetes_range(matrix, "v2.17.0")
+        # The pinned community and Prime releases both have a row.
+        documents = platform.yaml_documents(ROOT.parent / platform.SUPPORT_MATRIX)
+        real = next(item for item in documents if isinstance(item, dict) and "rancher" in item)
+        pins = (ROOT / "platform/turtles-values.yaml").read_text()
+        community = re.search(r"# rancher-version: (v\S+)", pins)[1]
+        prime = platform.prime_version((ROOT.parent / platform.ANSIBLE_CONFIG).read_text())
+        for rancher in (community, prime):
+            low, high = platform.kubernetes_range(real, rancher)
+            self.assertLess(low, high)
+
     def test_ready_provider_passes(self):
         self.assertEqual(platform.provider_errors([self.provider], self.expected), [])
 

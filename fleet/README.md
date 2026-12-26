@@ -92,7 +92,11 @@ been live-tested.
    ownership, controller availability, feature flags, CRDs, Rancher's `server-url`, and that
    no example cluster name already exists. It does not test AWS permissions or networking.
    Add `--without aws` when the deploy had no AWS credentials, `--without docker` when it
-   ran without CAPD, and `--with harvester` when it installed the Harvester provider.
+   ran without CAPD, and `--with harvester` when it installed the Harvester provider. On
+   Rancher Prime, add `--distribution prime`: Rancher then runs `rancher_prime_version` and the
+   Turtles release it bundles, which Rancher's `rancher-turtles-version` setting names, instead
+   of the community pins in `platform/turtles-values.yaml`. The management Kubernetes range
+   comes from the Rancher line's row in [`support-matrix.yaml`](../support-matrix.yaml).
 
 4. **Register the GitRepo.** Point `spec.repo` and `spec.branch` in
    [`gitrepo.yaml`](gitrepo.yaml) at your fork (its paths are already under `fleet/`), then
