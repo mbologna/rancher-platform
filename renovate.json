@@ -303,6 +303,17 @@
       "extractVersion": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
     },
     {
+      "description": "Ansible collections install from their GitHub release tags (ansible/requirements.yml), not Galaxy. Renovate's ansible-galaxy manager hands the github-tags datasource the full git URL, which it cannot look up; give it owner/repo instead. The version stays the release tag, not a pinned commit digest.",
+      "matchManagers": [
+        "ansible-galaxy"
+      ],
+      "matchDatasources": [
+        "github-tags"
+      ],
+      "overridePackageName": "{{{replace 'github.com/' '' depName}}}",
+      "pinDigests": false
+    },
+    {
       "description": "Rancher AI UI extension: rancher_ai_ui_version pins the rancher-ai-ui chart of rancher/ui-plugin-charts, whose versions follow the rancher/rancher-ai-ui releases. Those are tagged rancher-ai-ui-X.Y.Z, which Renovate could not read as versions, so it never proposed an update; development releases (-dev.N) stay out.",
       "matchDepNames": [
         "rancher/rancher-ai-ui"

@@ -117,7 +117,7 @@ Run the commands from the repository root unless noted. All of them are safe to 
    ```bash
    cd ansible
    cp group_vars/all/secrets.yml.example group_vars/all/secrets.yml
-   ./manage.sh install   # pinned Ansible collections
+   ./manage.sh install   # pinned Ansible collections, from GitHub
    ./manage.sh deploy
    ```
 

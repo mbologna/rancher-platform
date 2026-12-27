@@ -8,7 +8,7 @@ snapshots, development builds and the image cache have their own pages, listed i
 
 | Command | Effect |
 |---|---|
-| `./manage.sh install` | Install the pinned Ansible collections. |
+| `./manage.sh install` | Install the pinned Ansible collections from their GitHub release tags (`requirements.yml`). |
 | `./manage.sh deploy` | Install or upgrade everything to the pinned versions. |
 | `./manage.sh status` | Show nodes, Rancher clusters, Fleet apps and pods that are not running. |
 | `./manage.sh kubeconfig` | Write a new kubeconfig and revoke the old one. |
