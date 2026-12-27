@@ -46,6 +46,10 @@
     checksum: "sha256:{{ downstream_clusters_kind_url }}.sha256sum"
     dest: "{{ bin_dir }}/kind"
     mode: "0755"
+  register: downstream_clusters_kind_download
+  until: downstream_clusters_kind_download is succeeded
+  retries: 5
+  delay: 10
   vars:
     downstream_clusters_kind_url: >-
       https://github.com/kubernetes-sigs/kind/releases/download/{{ kind_version }}/kind-linux-{{

@@ -130,6 +130,10 @@
         dest: /usr/local/share/rke2-install.sh
         mode: "0755"
         force: true
+      register: rke2_install_script
+      until: rke2_install_script is succeeded
+      retries: 5
+      delay: 10
 
     - name: Run the RKE2 install script
       ansible.builtin.command: /usr/local/share/rke2-install.sh
