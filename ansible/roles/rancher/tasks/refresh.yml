@@ -15,6 +15,9 @@
           https://auth.docker.io/token?service=registry.docker.io&scope=repository:{{ rancher_image_repo }}:pull
         return_content: true
       register: rancher_registry_token
+      until: rancher_registry_token is succeeded
+      retries: 5
+      delay: 10
       no_log: true
 
     # HEAD requests do not count against the Docker Hub pull limit.
@@ -28,6 +31,9 @@
             application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,
             application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json
       register: rancher_registry_digest
+      until: rancher_registry_digest is succeeded
+      retries: 5
+      delay: 10
 
 - name: Restart Rancher to pull the newer image
   ansible.builtin.shell: >-

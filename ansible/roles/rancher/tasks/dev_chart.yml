@@ -19,11 +19,17 @@
       ansible.builtin.uri:
         url: https://hub.docker.com/v2/repositories/{{ rancher_image_repo }}/tags/{{ rancher_image_tag }}
       register: rancher_moving_tag
+      until: rancher_moving_tag is succeeded
+      retries: 5
+      delay: 10
 
     - name: Read the recent commit tags of {{ rancher_image_repo }}
       ansible.builtin.uri:
         url: https://hub.docker.com/v2/repositories/{{ rancher_image_repo }}/tags?name=-head&page_size=100
       register: rancher_commit_tags
+      until: rancher_commit_tags is succeeded
+      retries: 5
+      delay: 10
 
     - name: Pin the moving tag to its commit tag
       ansible.builtin.set_fact:
@@ -46,6 +52,10 @@
     remote_src: true
     include: ["rancher-{{ rancher_build_commit }}/chart"]
     creates: "{{ rancher_chart_dir }}/Chart.yaml"
+  register: rancher_chart_source
+  until: rancher_chart_source is succeeded
+  retries: 5
+  delay: 10
 
 # The placeholders Rancher's chart build fills (scripts/chart/build); v2.16 renamed %VERSION%.
 - name: Set the chart version and default image tag

@@ -14,6 +14,10 @@
         checksum: "sha256:{{ helm_url }}.sha256sum"
         dest: /tmp/helm-{{ helm_version }}.tar.gz
         mode: "0644"
+      register: helm_download
+      until: helm_download is succeeded
+      retries: 5
+      delay: 10
 
     - name: Unpack Helm
       ansible.builtin.unarchive:
@@ -51,6 +55,10 @@
         checksum: "sha256:{{ helm_diff_url }}/helm-diff_{{ helm_diff_version | regex_replace('^v', '') }}_checksums.txt"
         dest: /tmp/{{ helm_diff_tarball }}
         mode: "0644"
+      register: helm_diff_download
+      until: helm_diff_download is succeeded
+      retries: 5
+      delay: 10
 
     # Helm 4 verifies plugin signatures against a GPG keyring; get_url checked the tarball instead.
     # Helm names the plugin after the tarball, so it keeps its release name.

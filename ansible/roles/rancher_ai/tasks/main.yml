@@ -47,6 +47,9 @@
       https://scc.suse.com/api/registry/authorize?service=SUSE+Linux+Docker+Registry&scope=repository:{{
       rancher_ai_chart_repository }}:pull
   register: rancher_ai_registry_token
+  until: rancher_ai_registry_token is succeeded
+  retries: 5
+  delay: 10
   no_log: true
 
 - name: List the Rancher AI agent chart packages
@@ -55,6 +58,9 @@
     headers:
       Authorization: Bearer {{ rancher_ai_registry_token.json.token }}
   register: rancher_ai_chart_tags
+  until: rancher_ai_chart_tags is succeeded
+  retries: 5
+  delay: 10
 
 - name: Pick the Rancher AI agent chart package of {{ rancher_ai_agent_version }}
   ansible.builtin.set_fact:
