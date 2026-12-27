@@ -34,7 +34,7 @@ jobs:
       - name: Install yq
         env:
           # renovate: datasource=github-releases depName=mikefarah/yq
-          YQ_VERSION: v4.54.3
+          YQ_VERSION: v4.55.1
         run: |
           base="https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}"
           mkdir -p "${RUNNER_TEMP}/bin"
