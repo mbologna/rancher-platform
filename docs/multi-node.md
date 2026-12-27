@@ -31,9 +31,12 @@ A single host in `servers` and no `agents` group is the default layout and behav
   Cluster API, the downstream clusters, the kubeconfig) runs once, on the first server.
 - Rancher runs one replica per server, up to three. Traefik runs on every node.
 - Docker, and with it kind, CAPD and the image cache, runs on the first server only. Every node
-  pulls through the cache when it is on. Only the first server reaches CAPD's `kind` network, so
-  a CAPD cluster stalls when a CAPI controller or Turtles runs on another server
-  ([#188](https://github.com/mbologna/rancher-platform/issues/188)).
+  pulls through the cache when it is on. Only the first server reaches CAPD's `kind` network, where
+  a CAPD cluster's API server answers, so with CAPD on (`capd_enabled`) `deploy` pins the
+  controllers that call it to the first server: core CAPI, CAPD, the RKE2 and k3s bootstrap and
+  control plane providers, and the Turtles controller
+  ([#188](https://github.com/mbologna/rancher-platform/issues/188)). Rancher recreates the core
+  provider when it upgrades Turtles; the next `deploy` pins it again.
 
 ## The virtual IP
 
@@ -74,6 +77,7 @@ The same day, three SUSE Linux Micro 6.2 VMs with a VIP: a single-server cluster
 servers on the next `deploy`, with SELinux enforcing, RKE2's processes confined
 (`container_runtime_t`, no denials) and Rancher with three replicas.
 
-Agents, and an RKE2 or Rancher upgrade rolling through several nodes, have not been tested.
+Agents, an RKE2 or Rancher upgrade rolling through several nodes, and the pinned CAPD
+controllers have not been tested.
 
 **Settings:** [Multi-node](configuration.md#multi-node).

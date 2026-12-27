@@ -3,3 +3,26 @@ capi_providers_api: turtles-capi.cattle.io/v1alpha1
 capi_providers_release: rancher-turtles-providers
 capi_providers_release_namespace: cattle-turtles-system
 capi_providers_aws_enabled: "{{ capa_aws_access_key_id | default('') | length > 0 }}"
+# Docker, and with it CAPD's kind network, runs on the first server only (base_docker). On a
+# cluster of several nodes, the controllers that call a CAPD cluster's API server run there (#188).
+capi_providers_pin: >-
+  {{ capd_enabled | bool and (groups['servers'] | length + groups['agents'] | default([]) | length) > 1 }}
+# RKE2 names a node after its host's kernel hostname.
+capi_providers_pin_node: "{{ hostvars[rke2_first_server].ansible_facts.nodename | lower }}"
+# type/name of the CAPIProviders whose controllers reach CAPD clusters.
+capi_providers_pinned:
+  - core/cluster-api
+  - infrastructure/docker
+  - bootstrap/rke2
+  - controlPlane/rke2
+  - bootstrap/k3s
+  - controlPlane/k3s
+# Those CAPIProviders, from the providers read by "Wait for every CAPI provider to be ready".
+capi_providers_pinned_resources: >-
+  {%- set pinned = [] -%}
+  {%- for provider in capi_providers_status.resources -%}
+  {%- if (provider.spec.type ~ '/' ~ provider.spec.name) in capi_providers_pinned -%}
+  {%- set _ = pinned.append(provider) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ pinned }}
