@@ -167,6 +167,81 @@
   retries: 40
   delay: 15
 
+# Only the first server reaches CAPD's kind network, where a CAPD cluster's API server answers at
+# its load balancer's address. On any other node, core CAPI, CAPD, the bootstrap and control plane
+# providers and Turtles' import time out against it (#188), so they run on the first server. The
+# chart sets no CAPIProvider deployment fields and Rancher owns Turtles and the core provider, which
+# it recreates when Turtles upgrades, so every deploy patches them again.
+- name: Pin the controllers that reach CAPD clusters to the first server
+  when: capi_providers_pin | bool
+  block:
+    - name: Find the first server's node, {{ capi_providers_pin_node }}
+      kubernetes.core.k8s_info:
+        kind: Node
+        name: "{{ capi_providers_pin_node }}"
+      register: capi_providers_node
+      failed_when: capi_providers_node.resources | default([]) | length == 0
+
+    - name: Pin the CAPI providers that reach CAPD clusters
+      kubernetes.core.k8s:
+        state: patched
+        merge_type: merge
+        definition:
+          apiVersion: "{{ capi_providers_api }}"
+          kind: CAPIProvider
+          metadata:
+            name: "{{ item.metadata.name }}"
+            namespace: "{{ item.metadata.namespace }}"
+          spec:
+            deployment:
+              nodeSelector:
+                kubernetes.io/hostname: "{{ capi_providers_pin_node }}"
+      loop: "{{ capi_providers_pinned_resources }}"
+      loop_control:
+        label: "{{ item.metadata.namespace }}/{{ item.metadata.name }}"
+
+    - name: Pin the Turtles controller
+      kubernetes.core.k8s:
+        state: patched
+        kind: Deployment
+        name: rancher-turtles-controller-manager
+        namespace: cattle-turtles-system
+        definition:
+          spec:
+            template:
+              spec:
+                nodeSelector:
+                  kubernetes.io/hostname: "{{ capi_providers_pin_node }}"
+        wait: true
+        wait_condition:
+          type: Available
+          status: "True"
+        wait_timeout: 600
+
+    # Turtles applies the deployment fields asynchronously; roll out only once they are there.
+    - name: Wait for the pinned controllers to move to the first server
+      ansible.builtin.shell: |
+        set -euo pipefail
+        for ns in {{ capi_providers_pinned_resources | map(attribute='metadata.namespace') | unique | join(' ') }}; do
+          for deployment in $({{ kubectl_bin }} get deployment -n "$ns" -o name); do
+            for attempt in $(seq 120); do
+              node=$({{ kubectl_bin }} get -n "$ns" "$deployment" \
+                -o jsonpath='{.spec.template.spec.nodeSelector.kubernetes\.io/hostname}')
+              [ "$node" = "{{ capi_providers_pin_node }}" ] && break
+              if [ "$attempt" = 120 ]; then
+                echo "$ns/$deployment is not pinned to {{ capi_providers_pin_node }}" >&2
+                exit 1
+              fi
+              sleep 5
+            done
+          done
+        done
+      args:
+        executable: /bin/bash
+      environment:
+        KUBECONFIG: "{{ rke2_kubeconfig }}"
+      changed_when: false
+
 # Turtles reports Ready before the controller Deployments finish rolling out.
 - name: Wait for the provider controllers to roll out
   ansible.builtin.shell: |
