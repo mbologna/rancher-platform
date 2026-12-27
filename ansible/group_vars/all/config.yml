@@ -185,8 +185,8 @@ capa_aws_region: eu-west-1
 downstream_clusters: []
 # renovate: datasource=github-releases depName=kubernetes-sigs/kind
 kind_version: "v0.33.0"
-# Default node version. Rancher 2.16 manages Kubernetes 1.35-1.37; kind v0.33.0 lists v1.34.11, v1.35.8
-# and v1.36.4.
+# Default node version: a Kubernetes minor the pinned Rancher manages (support-matrix.yaml) whose
+# image the pinned kind release lists.
 # renovate: datasource=docker depName=kindest/node
 kind_node_version: "v1.37.0"
 # Node image of rke2 clusters: a systemd image from Rancher's provisioning tests.
