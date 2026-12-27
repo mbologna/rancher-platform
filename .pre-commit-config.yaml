@@ -42,6 +42,10 @@ repos:
     rev: v26.11.1
     hooks:
       - id: ansible-lint
+        # Git exports GIT_DIR and GIT_INDEX_FILE to commit hooks, so the git clones ansible-galaxy
+        # makes to install ansible/requirements.yml would check out against this repository and
+        # overwrite its index. The upstream entry, run without them.
+        entry: env -u GIT_DIR -u GIT_INDEX_FILE python3 -m ansiblelint -v --force-color
 
   - repo: https://github.com/antonbabenko/pre-commit-terraform
     rev: v1.110.0

@@ -1,8 +1,18 @@
 ---
+# Installed from the collections' GitHub release tags, not Ansible Galaxy, whose outages stopped
+# every deploy and CI run (December 2026). community.docker needs
+# community.library_inventory_filtering_v1; listing it here keeps ansible-galaxy from asking
+# Galaxy to resolve it.
 collections:
-  - name: ansible.posix
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
     version: "2.2.2"
-  - name: community.docker
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
     version: "5.4.2"
-  - name: kubernetes.core
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: "1.1.5"
+  - name: https://github.com/ansible-collections/kubernetes.core.git
+    type: git
     version: "6.6.1"
